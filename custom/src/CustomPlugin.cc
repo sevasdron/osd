@@ -52,8 +52,9 @@ CustomPlugin::CustomPlugin(QObject *parent)
     // Регистрация кастомного QML типа OSDController
     qmlRegisterType<OSDController>("Custom.OSD", 1, 0, "OSDController");
 
-    // Добавление страницы OSD в Application Settings
-    _addSettingsEntry(tr("OSD"), "qrc:/Custom/OSDSettings.qml", "qrc:/Custom/osd/osd_icon.svg");
+    // NOTE: _addSettingsEntry не работает в QGC 6.10.1!
+    // Вместо этого используется resource override для SettingsPagesModel.qml
+    // _addSettingsEntry(tr("OSD"), "qrc:/Custom/OSDSettings.qml", "qrc:/Custom/osd/osd_icon.svg");
 }
 
 QGCCorePlugin *CustomPlugin::instance()
