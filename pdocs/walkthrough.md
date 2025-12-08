@@ -218,6 +218,58 @@ return mgr->activeVehicle();
 
 > 🔧 **API изменения**: В QGC 6.10.1 доступ к менеджерам (как MultiVehicleManager) осуществляется через **singleton instance()**, а не через `toolbox()`.
 
+### Исправление QML импортов
+
+**Проблема**: Ошибка при запуске приложения
+```
+module "QGroundControl.ScreenTools" is not installed
+```
+
+**Причина**: Ошибочный импорт несуществующего модуля
+```qml
+// ❌ Неправильно:
+import QGroundControl.ScreenTools  // Этот модуль не экспортируется!
+```
+
+**Решение**: `ScreenTools` - глобальный singleton, не требует импорта
+```qml
+// ✅ Правильно:
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QGroundControl
+import QGroundControl.Controls
+import Custom.OSD 1.0
+
+// ScreenTools доступен автоматически через import QGroundControl
+```
+
+**Исправлено в файлах**:
+- `custom/qml/FlyViewCustomLayer.qml`
+- `custom/qml/OSDSettings.qml`
+
+### Разблокировка настроек брендинга
+
+**Проблема**: Опция смены логотипа пропала из Application Settings
+
+**Причина**: `custom-example` по умолчанию скрывает настройки брендинга
+```cpp
+// Было в CustomPlugin::overrideSettingsGroupVisibility:
+if (name == BrandImageSettings::name) {
+    return false;  // ← Скрывает опцию смены логотипа
+}
+```
+
+**Решение**: Разрешить все настройки
+```cpp
+// Стало:
+bool CustomPlugin::overrideSettingsGroupVisibility(const QString &name)
+{
+    Q_UNUSED(name)
+    return true;  // ✅ Все настройки доступны
+}
+```
+
 ### Тестовая сборка
 
 ```bash

@@ -92,12 +92,8 @@ void CustomPlugin::_addSettingsEntry(const QString &title, const char *qmlFile, 
 
 bool CustomPlugin::overrideSettingsGroupVisibility(const QString &name)
 {
-    // We have set up our own specific brand imaging.
-    // Hide the brand image settings such that the end user can't change it.
-    if (name == BrandImageSettings::name) {
-        return false;
-    }
-
+    // Разрешаем все настройки, включая смену логотипа
+    Q_UNUSED(name)
     return true;
 }
 

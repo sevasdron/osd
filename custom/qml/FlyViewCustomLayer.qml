@@ -14,6 +14,8 @@ Item {
     property var totalToolInsets:   _toolInsets
     property var mapControl
 
+    QGCPalette { id: qgcPal }
+
     OSDController {
         id: osdController
     }
@@ -23,10 +25,10 @@ Item {
         id: panel
         anchors.top: parent.top
         anchors.right: parent.right
-        anchors.margins: ScreenTools.defaultFontPixelHeight
-        width: ScreenTools.defaultFontPixelHeight * 12
-        height: layout.height + ScreenTools.defaultFontPixelHeight * 2
-        radius: ScreenTools.defaultFontPixelHeight * 0.5
+        anchors.margins: 10
+        width: 200
+        height: layout.height + 20
+        radius: 5
         color: qgcPal.window
         border.color: qgcPal.text
         border.width: 1
@@ -34,15 +36,15 @@ Item {
 
         ColumnLayout {
             id: layout
-            anchors.margins: ScreenTools.defaultFontPixelHeight
+            anchors.margins: 10
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            spacing: ScreenTools.defaultFontPixelHeight / 2
+            spacing: 5
 
             QGCLabel {
                 text: qsTr("OSD")
-                font.pixelSize: ScreenTools.largeFontPixelSize
+                font.pixelSize: 18
                 font.bold: true
             }
 
@@ -53,13 +55,13 @@ Item {
                 color: osdController.connected
                        ? qgcPal.text
                        : qgcPal.warningText
-                font.pixelSize: ScreenTools.smallFontPixelSize
+                font.pixelSize: 12
             }
 
             // Здесь можно потом добавить любые индикаторы (серво-позиции, режимы и т.п.)
             QGCLabel {
                 text: qsTr("Overlay active")
-                font.pixelSize: ScreenTools.defaultFontPixelSize
+                font.pixelSize: 14
                 visible: osdController.connected
             }
         }
@@ -71,12 +73,12 @@ Item {
         leftEdgeTopInset:       parentToolInsets.leftEdgeTopInset
         leftEdgeCenterInset:    parentToolInsets.leftEdgeCenterInset
         leftEdgeBottomInset:    parentToolInsets.leftEdgeBottomInset
-        rightEdgeTopInset:      parentToolInsets.rightEdgeTopInset + panel.width + ScreenTools.defaultFontPixelHeight
+        rightEdgeTopInset:      parentToolInsets.rightEdgeTopInset + panel.width + 10
         rightEdgeCenterInset:   parentToolInsets.rightEdgeCenterInset
         rightEdgeBottomInset:   parentToolInsets.rightEdgeBottomInset
         topEdgeLeftInset:       parentToolInsets.topEdgeLeftInset
         topEdgeCenterInset:     parentToolInsets.topEdgeCenterInset
-        topEdgeRightInset:      parentToolInsets.topEdgeRightInset + panel.height + ScreenTools.defaultFontPixelHeight
+        topEdgeRightInset:      parentToolInsets.topEdgeRightInset + panel.height + 10
         bottomEdgeLeftInset:    parentToolInsets.bottomEdgeLeftInset
         bottomEdgeCenterInset:  parentToolInsets.bottomEdgeCenterInset
         bottomEdgeRightInset:   parentToolInsets.bottomEdgeRightInset
