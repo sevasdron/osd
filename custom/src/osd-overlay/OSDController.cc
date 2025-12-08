@@ -1,29 +1,144 @@
 #include "OSDController.h"
+#include "OSDSettingsManager.h"
 #include "QGCApplication.h"
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
 
 #include <QtCore/QDebug>
+#include <QtCore/QVariantMap>
+
+Q_LOGGING_CATEGORY(OSDControllerLog, "OSD.Controller")
 
 OSDController::OSDController(QObject* parent)
     : QObject(parent)
+    , _settingsManager(new OSDSettingsManager(this))
 {
+    qCDebug(OSDControllerLog) << "Initializing OSD Controller";
+    
     _hookActiveVehicleSignals();
+    _hookSettingsManagerSignals();
+    _updateVisibleServos();
 }
+
+OSDController::~OSDController()
+{
+    qCDebug(OSDControllerLog) << "Destroying OSD Controller";
+}
+
+// ============================================================================
+// Q_PROPERTY getters
+// ============================================================================
+
+bool OSDController::connected() const
+{
+    return _activeVehicle() != nullptr;
+}
+
+QVariantList OSDController::visibleServos()
+{
+    return _cachedVisibleServos;
+}
+
+bool OSDController::safetyLockEnabled() const
+{
+    return _settingsManager->getSafetyLockEnabled();
+}
+
+// ============================================================================
+// Q_PROPERTY setters
+// ============================================================================
+
+void OSDController::setSafetyLockActive(bool active)
+{
+    if (_safetyLockActive != active) {
+        _safetyLockActive = active;
+        qCDebug(OSDControllerLog) << "Safety lock" << (active ? "UNLOCKED" : "LOCKED");
+        emit safetyLockActiveChanged();
+    }
+}
+
+// ============================================================================
+// Q_INVOKABLE methods
+// ============================================================================
+
+void OSDController::toggleServo(int index)
+{
+    Vehicle* v = _activeVehicle();
+    if (!v) {
+        qCWarning(OSDControllerLog) << "Cannot toggle servo - no active vehicle";
+        return;
+    }
+    
+    // Safety lock проверка
+    if (_settingsManager->getSafetyLockEnabled() && !_safetyLockActive) {
+        qCWarning(OSDControllerLog) << "Cannot toggle servo - safety lock is active";
+        return;
+    }
+    
+    // Получаем конфиг серво
+    ServoConfig config = _settingsManager->getServoConfig(index);
+    if (config.channel < 1 || config.channel > 16) {
+        qCWarning(OSDControllerLog) << "Invalid servo config at index:" << index;
+        return;
+    }
+    
+    // Toggle: если currentState = false (ready), переключаем в true (used) и наоборот
+    // false (ready) -> PWM 1000
+    // true (used)   -> PWM 2000
+    int targetPwm = config.currentState ? 1000 : 2000;
+    
+    qCDebug(OSDControllerLog) << "Toggling servo" << index 
+                              << "channel" << config.channel
+                              << "from" << (config.currentState ? "USED" : "READY")
+                              << "to" << (config.currentState ? "READY" : "USED")
+                              << "PWM:" << targetPwm;
+    
+    // Отправка MAVLink команды
+    _sendServoCommand(config.channel, targetPwm);
+    
+    // Обновление состояния в настройках
+    config.currentState = !config.currentState;
+    _settingsManager->setServoConfig(index, config);
+    
+    // Обновление кэша для QML
+    _updateVisibleServos();
+}
+
+bool OSDController::getServoState(int index)
+{
+    ServoConfig config = _settingsManager->getServoConfig(index);
+    return config.currentState;
+}
+
+// ============================================================================
+// Приватные методы
+// ============================================================================
 
 void OSDController::_hookActiveVehicleSignals()
 {
     auto* mgr = MultiVehicleManager::instance();
     if (!mgr) {
+        qCWarning(OSDControllerLog) << "MultiVehicleManager not available";
         return;
     }
 
-    // Следим за сменой активного аппарата, чтобы обновлять connected
+    // Следим за сменой активного vehicle
     connect(mgr, &MultiVehicleManager::activeVehicleChanged,
             this, &OSDController::connectedChanged);
-
-    // Дернуть connectedChanged сразу
+    
+    // Триггер сразу
     emit connectedChanged();
+}
+
+void OSDController::_hookSettingsManagerSignals()
+{
+    // При изменении конфигов сервов - обновляем список
+    connect(_settingsManager, &OSDSettingsManager::servoConfigsChanged,
+            this, &OSDController::_updateVisibleServos);
+    
+    // При изменении safety lock настройки
+    connect(_settingsManager, &OSDSettingsManager::safetyLockEnabledChanged,
+            this, &OSDController::safetyLockEnabledChanged);
 }
 
 Vehicle* OSDController::_activeVehicle() const
@@ -32,58 +147,64 @@ Vehicle* OSDController::_activeVehicle() const
     if (!mgr) {
         return nullptr;
     }
-
     return mgr->activeVehicle();
 }
 
-bool OSDController::connected() const
-{
-    return _activeVehicle() != nullptr;
-}
-
-void OSDController::setServo(int index, double pwm)
+void OSDController::_sendServoCommand(int channel, int pwm)
 {
     Vehicle* v = _activeVehicle();
     if (!v) {
-        qDebug() << "OSDController::setServo - No active vehicle";
+        qCWarning(OSDControllerLog) << "Cannot send servo command - no active vehicle";
         return;
     }
-
-    // Простейшая защита от мусора
-    if (index < 1 || index > 5) {
-        qDebug() << "OSDController::setServo - Invalid index:" << index;
-        return;
-    }
-
-    // Диапазон PWM (на свой вкус, можно вынести в настройки)
-    if (pwm < 800.0 || pwm > 2200.0) {
-        qDebug() << "OSDController::setServo - Invalid PWM:" << pwm;
-        return;
-    }
-
-    qDebug() << "OSDController::setServo - Servo:" << index << "PWM:" << pwm;
-
-    // TODO: здесь реальная отправка MAVLink-команды.
-    // В QGC обычно используется Vehicle::sendMavCommand(...) или sendMavCommandInt(...).
-    //
-    // Пример (псевдокод, сигнатуру подгони под свою версию Vehicle):
-    //
-    // v->sendMavCommand(
-    //     MAV_COMP_ID_AUTOPILOT1,
-    //     MAV_CMD_DO_SET_SERVO,
-    //     true,             // showError
-    //     index,            // param1: servo number
-    //     pwm,              // param2: PWM value
-    //     0, 0, 0, 0, 0     // остальные параметры не используются
-    // );
+    
+    // Отправка MAVLink команды MAV_CMD_DO_SET_SERVO
+    // param1 = servo number (channel)
+    // param2 = PWM value (1000-2000)
+    // остальные параметры = 0
+    
+    qCDebug(OSDControllerLog) << "Sending MAV_CMD_DO_SET_SERVO:" 
+                              << "channel=" << channel 
+                              << "pwm=" << pwm;
+    
+    v->sendMavCommand(
+        v->defaultComponentId(),        // target_component
+        MAV_CMD_DO_SET_SERVO,           // command (183)
+        true,                           // showError
+        static_cast<float>(channel),    // param1: servo number
+        static_cast<float>(pwm),        // param2: PWM value
+        0.0f,                           // param3: unused
+        0.0f,                           // param4: unused
+        0.0f,                           // param5: unused
+        0.0f,                           // param6: unused
+        0.0f                            // param7: unused
+    );
 }
 
-void OSDController::testPattern()
+void OSDController::_updateVisibleServos()
 {
-    qDebug() << "OSDController::testPattern - запуск тестового паттерна";
+    _cachedVisibleServos.clear();
     
-    // TODO: простой пример "пробежки" по 5 сервам
-    for (int i = 1; i <= 5; i++) {
-        setServo(i, 1500.0);
+    QList<ServoConfig> allServos = _settingsManager->getServoConfigs();
+    
+    for (const ServoConfig& config : allServos) {
+        // Показываем только те, у которых showOnMain = true
+        if (!config.showOnMain) {
+            continue;
+        }
+        
+        // Создаём QVariantMap для QML
+        QVariantMap servoData;
+        servoData["index"] = config.index;
+        servoData["channel"] = config.channel;
+        servoData["label"] = config.label;
+        servoData["iconReady"] = config.iconReady;
+        servoData["iconUsed"] = config.iconUsed;
+        servoData["currentState"] = config.currentState;
+        
+        _cachedVisibleServos.append(servoData);
     }
+    
+    qCDebug(OSDControllerLog) << "Updated visible servos:" << _cachedVisibleServos.count();
+    emit visibleServosChanged();
 }

@@ -102,6 +102,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FirmwarePlugin/CustomFirmwarePluginFactory.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/osd-overlay/OSDController.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/osd-overlay/OSDController.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/osd-overlay/OSDSettingsManager.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/osd-overlay/OSDSettingsManager.h
     CACHE INTERNAL "" FORCE
 )
 

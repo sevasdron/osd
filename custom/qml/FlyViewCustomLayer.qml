@@ -1,79 +1,212 @@
+/**
+ * FlyViewCustomLayer.qml
+ * 
+ * Кастомный слой для Fly View с динамическими кнопками управления сервоприводами
+ */
+
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
+
 import Custom.OSD 1.0
 
-// Custom overlay for Fly View - переопределение FlyViewCustomLayer.qml
 Item {
     id: _root
-
+    
+    // Передаваемые свойства от QGC
     property var parentToolInsets
-    property var totalToolInsets:   _toolInsets
     property var mapControl
-
-    QGCPalette { id: qgcPal }
-
-    OSDController {
-        id: osdController
-    }
-
-    // Панель слева, отступ сверху 30%
-    Rectangle {
-        id: panel
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.leftMargin: 10
-        anchors.topMargin: parent.height * 0.3
-        width: 200
-        height: layout.height + 20
-        radius: 5
-        color: qgcPal.window
-        border.color: qgcPal.text
-        border.width: 1
-        opacity: 0.85
-
-        ColumnLayout {
-            id: layout
-            anchors.margins: 10
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            spacing: 5
-
-            QGCLabel {
-                text: qsTr("OSD")
-                font.pixelSize: 18
-                font.bold: true
+    
+    // Экспортируемые insets обратно в QGC
+    property var totalToolInsets: _toolInsets
+    
+    // Палитра
+    QGCPalette { id: qgcPal; colorGroupEnabled: true }
+    
+    // OSD контроллер
+    OSDController { id: osdController }
+    
+    // Компонент ServoButton
+    Component {
+        id: servoButtonComponent
+        
+        Rectangle {
+            id: root
+            
+            property int servoIndex: -1
+            property string label: ""
+            property string iconSource: ""
+            
+            signal clicked()
+            
+            width: 60
+            height: 60
+            radius: 5
+            color: qgcPal.window
+            border.color: qgcPal.text
+            border.width: 1
+            
+            Image {
+                anchors.fill: parent
+                anchors.margins: 5
+                source: root.iconSource
+                fillMode: Image.PreserveAspectFit
+                smooth: true
             }
-
-            QGCLabel {
-                text: osdController.connected
-                      ? qsTr("Vehicle connected")
-                      : qsTr("No active vehicle")
-                color: osdController.connected
-                       ? qgcPal.text
-                       : qgcPal.warningText
-                font.pixelSize: 12
+            
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: root.clicked()
+                onEntered: root.border.width = 2
+                onExited: root.border.width = 1
             }
-
-            // Здесь можно потом добавить любые индикаторы (серво-позиции, режимы и т.п.)
+            
             QGCLabel {
-                text: qsTr("Overlay active")
-                font.pixelSize: 14
-                visible: osdController.connected
+                anchors.top: parent.bottom
+                anchors.topMargin: 2
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: root.label
+                font.pixelSize: 10
+                visible: root.label !== ""
+                
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -2
+                    color: qgcPal.window
+                    opacity: 0.8
+                    radius: 2
+                    z: -1
+                }
+            }
+            
+            // Обновление иконки при изменении состояния
+            Connections {
+                target: osdController
+                function onVisibleServosChanged() {
+                    // Обновляем иконку если это наш серво
+                    var servos = osdController.visibleServos
+                    for (var i = 0; i < servos.length; i++) {
+                        if (servos[i].index === root.servoIndex) {
+                            root.iconSource = servos[i].currentState ? servos[i].iconUsed : servos[i].iconReady
+                            break
+                        }
+                    }
+                }
             }
         }
     }
-
-    // Pass through parent insets
+    
+    // ============================================================================
+    // Вертикальная панель кнопок слева
+    // ============================================================================
+    
+    Column {
+        id: buttonPanel
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.topMargin: parent.height * 0.3  // 30% от верха
+        anchors.leftMargin: 10
+        spacing: 10
+        
+        // ========================================================================
+        // Кнопка Safety Lock (если включена в настройках)
+        // ========================================================================
+        
+        Rectangle {
+            id: safetyLockButton
+            width: 60
+            height: 60
+            radius: 5
+            color: qgcPal.window
+            border.color: osdController.safetyLockActive ? "green" : "red"
+            border.width: 2
+            visible: osdController.safetyLockEnabled
+            
+            // Иконка замка
+            Image {
+                anchors.fill: parent
+                anchors.margins: 5
+                source: osdController.safetyLockActive 
+                        ? "qrc:/Custom/osd/lock_open.png" 
+                        : "qrc:/Custom/osd/lock_closed.png"
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+            }
+            
+            // Обработка клика
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: osdController.safetyLockActive = !osdController.safetyLockActive
+                
+                // Визуальная индикация
+                onEntered: parent.border.width = 3
+                onExited: parent.border.width = 2
+            }
+            
+            // Label статуса
+            QGCLabel {
+                anchors.top: parent.bottom
+                anchors.topMargin: 2
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: osdController.safetyLockActive ? qsTr("READY") : qsTr("SAFE")
+                font.pixelSize: 10
+                color: osdController.safetyLockActive ? "green" : "red"
+                font.bold: true
+                
+                // Фон для читаемости
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -2
+                    color: qgcPal.window
+                    opacity: 0.8
+                    radius: 2
+                    z: -1
+                }
+            }
+        }
+        
+        // ========================================================================
+        // Кнопки сервоприводов (используем компонент ServoButton)
+        // Показываются только если safety lock выключен ИЛИ разблокирован
+        // ========================================================================
+        
+        Repeater {
+            id: servoRepeater
+            model: osdController.visibleServos
+            visible: !osdController.safetyLockEnabled || osdController.safetyLockActive
+            
+            delegate: Loader {
+                sourceComponent: servoButtonComponent
+                
+                onLoaded: {
+                    item.servoIndex = modelData.index
+                    item.label = modelData.label
+                    item.iconSource = modelData.currentState ? modelData.iconUsed : modelData.iconReady
+                    item.clicked.connect(function() {
+                        osdController.toggleServo(modelData.index)
+                    })
+                }
+            }
+        }
+    }
+    
+    // ============================================================================
+    // QGCToolInsets - резервирование пространства для других элементов QGC
+    // ============================================================================
+    
     QGCToolInsets {
-        id:                     _toolInsets
+        id: _toolInsets
+        
+        // Резервируем место слева по центру (наша панель кнопок)
         leftEdgeTopInset:       parentToolInsets.leftEdgeTopInset
-        leftEdgeCenterInset:    parentToolInsets.leftEdgeCenterInset + panel.width + 10
+        leftEdgeCenterInset:    parentToolInsets.leftEdgeCenterInset + 80  // 60px кнопки + 20px отступы
         leftEdgeBottomInset:    parentToolInsets.leftEdgeBottomInset
+        
+        // Остальные инсеты передаём без изменений
         rightEdgeTopInset:      parentToolInsets.rightEdgeTopInset
         rightEdgeCenterInset:   parentToolInsets.rightEdgeCenterInset
         rightEdgeBottomInset:   parentToolInsets.rightEdgeBottomInset

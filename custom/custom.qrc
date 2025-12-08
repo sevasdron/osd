@@ -27,10 +27,13 @@
     </qresource>
     <qresource prefix="/Custom">
         <file alias="OSDSettings.qml">qml/OSDSettings.qml</file>
+        <file alias="ServoButton.qml">qml/ServoButton.qml</file>
         <file alias="osd/i_ready.png">images/osd/i_ready.png</file>
         <file alias="osd/i_none.png">images/osd/i_none.png</file>
         <file alias="osd/osd_icon.png">images/osd/osd_icon.png</file>
         <file alias="osd/osd_icon.svg">images/osd/osd_icon.svg</file>
+        <file alias="osd/lock_closed.png">images/osd/lock_closed.png</file>
+        <file alias="osd/lock_open.png">images/osd/lock_open.png</file>
     </qresource>
     <qresource prefix="/Custom/res">
         <file alias="QGCLogoFull.svg">res/Images/QGCLogoFull.svg</file>
