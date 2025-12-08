@@ -20,12 +20,13 @@ Item {
         id: osdController
     }
 
-    // Панель слева по центру экрана
+    // Панель слева, отступ сверху 30%
     Rectangle {
         id: panel
         anchors.left: parent.left
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.margins: 10
+        anchors.top: parent.top
+        anchors.leftMargin: 10
+        anchors.topMargin: parent.height * 0.3
         width: 200
         height: layout.height + 20
         radius: 5
