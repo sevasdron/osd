@@ -1,0 +1,126 @@
+Отлично, идём дальше: делаем OSDController (C++-контроллер для управления сервами и связи с activeVehicle).
+Сделаем всё сразу по этому блоку: .h, .cc и одна строка регистрации в CustomPlugin. Потом следующий файл будет уже QML (OSDSettings.qml).
+3. Файл OSDController — C++ логика OSD
+3.1. Заголовок: custom/src/osd-overlay/OSDController.h
+Создай папку (если её ещё нет):
+custom/src/osd-overlay/
+И файл OSDController.h со следующим содержимым:
+#pragma once
+#include <QObject>
+class Vehicle;  // forward declaration
+class OSDController : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool connected READ connected NOTIFY connectedChanged)
+public:
+    explicit OSDController(QObject* parent = nullptr);
+    bool connected() const;
+    // index: номер сервопривода (1..5)
+    // pwm: значение в мкс (например 1000–2000)
+    Q_INVOKABLE void setServo(int index, double pwm);
+signals:
+    void connectedChanged();
+private:
+    Vehicle* _activeVehicle() const;
+    void     _hookActiveVehicleSignals();
+};
+Если хочешь сразу заложить расширение на будущее (например, массив текущих значений серв), можно добавить позже дополнительные Q_PROPERTY, но сейчас достаточно этого.
+3.2. Реализация: custom/src/osd-overlay/OSDController.cc
+Создай файл OSDController.cc:
+#include "OSDController.h"
+#include "QGroundControl.h"
+#include "MultiVehicleManager.h"
+#include "Vehicle.h"
+OSDController::OSDController(QObject* parent)
+    : QObject(parent)
+{
+    _hookActiveVehicleSignals();
+}
+void OSDController::_hookActiveVehicleSignals()
+{
+    auto* app = qgcApp();
+    if (!app || !app->toolbox()) {
+        return;
+    }
+    auto* mgr = app->toolbox()->multiVehicleManager();
+    if (!mgr) {
+        return;
+    }
+    // Следим за сменой активного аппарата, чтобы обновлять connected
+    connect(mgr, &MultiVehicleManager::activeVehicleChanged,
+            this, &OSDController::connectedChanged);
+    // Можно также дернуть connectedChanged сразу
+    emit connectedChanged();
+}
+Vehicle* OSDController::_activeVehicle() const
+{
+    auto* app = qgcApp();
+    if (!app || !app->toolbox()) {
+        return nullptr;
+    }
+    auto* mgr = app->toolbox()->multiVehicleManager();
+    if (!mgr) {
+        return nullptr;
+    }
+    return mgr->activeVehicle();
+}
+bool OSDController::connected() const
+{
+    return _activeVehicle() != nullptr;
+}
+void OSDController::setServo(int index, double pwm)
+{
+    Vehicle* v = _activeVehicle();
+    if (!v) {
+        return;
+    }
+    // Простейшая защита от мусора
+    if (index < 1 || index > 5) {
+        return;
+    }
+    // Диапазон PWM (на свой вкус, можно вынести в настройки)
+    if (pwm < 800.0 || pwm > 2200.0) {
+        return;
+    }
+    // TODO: здесь реальная отправка MAVLink-команды.
+    // В QGC обычно используется Vehicle::sendMavCommand(...) или sendMavCommandInt(...).
+    //
+    // Пример (псевдокод, сигнатуру подгони под свою версию Vehicle):
+    //
+    // v->sendMavCommand(
+    //     MAV_COMP_ID_AUTOPILOT1,
+    //     MAV_CMD_DO_SET_SERVO,
+    //     true,             // showError
+    //     index,            // param1: servo number
+    //     pwm,              // param2: PWM value
+    //     0, 0, 0, 0, 0     // остальные параметры не используются
+    // );
+}
+Важно: сигнатуру sendMavCommand подгони под свою версию QGC (в Vehicle.h), я намеренно оставил как псевдокод с TODO, чтобы ты сверился с реальным API.
+3.3. Регистрация OSDController в QML
+Чтобы использовать OSDController в QML (и в OSDSettings.qml, и в OSDOverlay.qml), нужно зарегистрировать тип.
+Открой custom/src/CustomPlugin.cc и найди место, где регистрируются QML-типы (часто это делается либо в конструкторе CustomPlugin, либо в отдельном методе наподобие void CustomPlugin::registerQmlTypes(QQmlEngine* engine) / initialize()).
+Если такого места нет, можно добавить приватный метод и вызвать его из конструктора, но чаще в custom-example уже есть.
+Внутри подходящего места добавь:
+#include <QQmlEngine>
+#include "osd-overlay/OSDController.h"
+и строку регистрации:
+qmlRegisterType<OSDController>("Custom.OSD", 1, 0, "OSDController");
+В итоге в QML ты сможешь писать:
+import Custom.OSD 1.0
+OSDController {
+    id: osdController
+}
+3.4. Что мы пока НЕ трогаем
+Сейчас мы:
+создали OSDController.h/.cc;
+зарегистрировали тип в QML.
+Пока НЕ трогали:
+OSDSettings.qml;
+OSDOverlay.qml;
+custom.qrc (подключение этих QML-файлов и иконки);
+CMake (если вдруг новые .cc/.h ещё не добавлены в список источников для custom-плагина — это сделаем отдельным шагом).
+Сделай, пожалуйста, сейчас три вещи:
+Создай OSDController.h с указанным содержимым.
+Создай OSDController.cc с указанным содержимым.
+Добавь регистрацию типа OSDController через qmlRegisterType<OSDController>("Custom.OSD", 1, 0, "OSDController"); в CustomPlugin.cc (в том месте, где у тебя логически регистрируются QML-типы).
+Когда закончишь — напиши «готово», и следующим шагом сделаем OSDSettings.qml (страница в Application Settings), уже используя OSDController.

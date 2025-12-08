@@ -1,0 +1,95 @@
+Отлично, двигаемся дальше. Теперь делаем страницу настроек OSD в Application Settings.
+Сейчас — только один файл: OSDSettings.qml.
+Файл 4: OSDSettings.qml — страница OSD в Application Settings
+Путь:
+custom/qml/OSDSettings.qml
+URL, на который мы уже сослались в CustomPlugin:
+qrc:/Custom/OSDSettings.qml
+Задача этой страницы:
+отображать статус подключения (есть ли activeVehicle);
+дать простой интерфейс управления 5 сервами через OSDController.
+4.1. Скелет OSDSettings.qml
+Создай файл custom/qml/OSDSettings.qml со следующим содержимым (это рабочий пример, который потом сможешь доработать):
+import QtQuick
+import QtQuick.Layouts
+import QGroundControl
+import QGroundControl.Controls
+import QGroundControl.ScreenTools
+import Custom.OSD 1.0    // наш C++ контроллер
+QGCView {
+    id: root
+    viewPanel: QGCViewPanel {
+        id: panel
+        OSDController {
+            id: osdController
+        }
+        ColumnLayout {
+            id: content
+            anchors.fill: parent
+            anchors.margins: ScreenTools.defaultFontPixelHeight
+            spacing: ScreenTools.defaultFontPixelHeight
+            QGCLabel {
+                text: qsTr("OSD – Servo Control")
+                font.pixelSize: ScreenTools.largeFontPixelSize
+            }
+            QGCLabel {
+                text: osdController.connected
+                      ? qsTr("Vehicle connected")
+                      : qsTr("No active vehicle")
+                color: osdController.connected ? qgcPal.text : qgcPal.warningText
+            }
+            // Немного отступа
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: ScreenTools.defaultFontPixelHeight / 2
+            }
+            // Пять строк управления сервами
+            Repeater {
+                model: 5
+                delegate: RowLayout {
+                    spacing: ScreenTools.defaultFontPixelHeight
+                    Layout.fillWidth: true
+                    QGCLabel {
+                        text: qsTr("Servo %1").arg(index + 1)
+                        Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 6
+                    }
+                    QGCSlider {
+                        id: servoSlider
+                        Layout.fillWidth: true
+                        from: 1000
+                        to: 2000
+                        stepSize: 10
+                        onValueChanged: {
+                            // index: 0..4 → серв 1..5
+                            osdController.setServo(index + 1, value)
+                        }
+                    }
+                    QGCLabel {
+                        text: Math.round(servoSlider.value)
+                        Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 4
+                        horizontalAlignment: Text.AlignRight
+                    }
+                }
+            }
+            // Кнопка для тестового паттерна (можно реализовать позже в C++)
+            QGCButton {
+                text: qsTr("Test pattern")
+                enabled: osdController.connected
+                onClicked: osdController.testPattern()
+            }
+            Item {
+                Layout.fillHeight: true
+            }
+        }
+    }
+}
+Пояснения по структуре:
+QGCView / QGCViewPanel — стандартный шаблон для Application Settings страниц.
+OSDController — тот C++ класс, который мы зарегистрировали через qmlRegisterType.
+Repeater с model: 5 — 5 одинаковых строк, каждая управляет своим сервом.
+QGCSlider:
+диапазон 1000–2000 мкс (можешь потом вынести в параметры/настройки).
+при изменении дергает osdController.setServo(index + 1, value).
+Сделай, пожалуйста, сейчас только одно:
+создай custom/qml/OSDSettings.qml с содержимым выше (можешь при необходимости чуть подправить текст/диапазоны).
+Когда будешь готов — напиши «готово», и следующим шагом сделаем OSDOverlay.qml (OSD-оверлей в Fly View), который уже подключён через CustomOptions.

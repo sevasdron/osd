@@ -1,0 +1,72 @@
+Отлично, идём дальше — делаем OSDOverlay.qml, который будет подмешиваться в Fly View через твой CustomOptions.
+Сейчас только один файл.
+Файл 5: OSDOverlay.qml — OSD-оверлей в Fly View
+Путь:
+custom/qml/OSDOverlay.qml
+URL (уже возвращается из CustomOptions):
+qrc:/Custom/OSDOverlay.qml
+Задача:
+отображать компактную панель поверх Fly View;
+использовать тот же OSDController, чтобы показать статус и, при необходимости, добавить быстрые элементы управления/индикаторы.
+Это оверлей, а не полноэкранная страница, поэтому делаем маленький полупрозрачный блок в углу.
+5.1. Скелет OSDOverlay.qml
+Создай custom/qml/OSDOverlay.qml со следующим содержимым (рабочий минимум, который потом можно обрастить функционалом):
+import QtQuick
+import QtQuick.Layouts
+import QGroundControl
+import QGroundControl.Controls
+import QGroundControl.ScreenTools
+import Custom.OSD 1.0
+Item {
+    id: root
+    anchors.fill: parent
+    OSDController {
+        id: osdController
+    }
+    // Небольшая панель в правом верхнем углу
+    Rectangle {
+        id: panel
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.margins: ScreenTools.defaultFontPixelHeight
+        radius: ScreenTools.defaultFontPixelHeight * 0.5
+        color: qgcPal.window
+        border.color: qgcPal.text
+        opacity: 0.85
+        ColumnLayout {
+            id: layout
+            anchors.margins: ScreenTools.defaultFontPixelHeight
+            anchors.fill: parent
+            spacing: ScreenTools.defaultFontPixelHeight / 2
+            QGCLabel {
+                text: qsTr("OSD")
+                font.pixelSize: ScreenTools.largeFontPixelSize
+            }
+            QGCLabel {
+                text: osdController.connected
+                      ? qsTr("Vehicle connected")
+                      : qsTr("No active vehicle")
+                color: osdController.connected
+                       ? qgcPal.text
+                       : qgcPal.warningText
+            }
+            // Здесь можно потом добавить любые индикаторы (серво-позиции, режимы и т.п.)
+            // Пока просто placeholder
+            QGCLabel {
+                text: qsTr("Overlay active")
+                font.pixelSize: ScreenTools.defaultFontPixelSize
+            }
+        }
+    }
+}
+Ключевые моменты:
+Item { anchors.fill: parent } — чтобы оверлей мог занимать всё поле и сам решать, где рисовать.
+Панель в правом верхнем углу, небольшая, полупрозрачная.
+Используются QGCLabel, qgcPal, ScreenTools — укладывается в стиль QGC.
+Позже сюда можно добавить:
+быстрые кнопки для preset’ов по сервам;
+индикаторы текущих значений;
+что угодно ещё.
+Сделай, пожалуйста, сейчас только одно:
+создай custom/qml/OSDOverlay.qml с кодом выше (или с минимальными правками по своему вкусу).
+Когда будет готово — напиши «готово», и следующим шагом разберём ресурсы (custom.qrc) и CMake, чтобы всё это гарантированно подхватывалось сборкой.

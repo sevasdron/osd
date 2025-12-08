@@ -1,0 +1,89 @@
+Супер. Теперь сделаем так, чтобы всё это реально попадало в сборку: ресурсы (.qrc) + CMake.
+Сделаем двумя шагами:
+Подключим OSDSettings.qml, OSDOverlay.qml и иконку в custom.qrc.
+Убедимся, что OSDController.* и ресурсный файл подключены в CMake.
+Шаг 6. Ресурсы: custom.qrc (или аналог)
+Точный путь/имя зависят от того, как ты копировал custom_example, но обычно что-то вроде:
+custom/resources/custom.qrc
+или custom/custom.qrc
+Сделай так:
+Открой свой resource-файл custom-плагина (тот, который уже был в примере).
+Найди секцию <qresource ...> с префиксом /Custom. Примерно так:
+<RCC>
+  <qresource prefix="/Custom">
+    <!-- тут уже есть какие-то файлы из примера -->
+  </qresource>
+</RCC>
+Внутрь этого <qresource prefix="/Custom"> добавь наши файлы:
+<file alias="OSDSettings.qml">../qml/OSDSettings.qml</file>
+<file alias="OSDOverlay.qml">../qml/OSDOverlay.qml</file>
+<file alias="osd/osd_icon.svg">../images/osd/osd_icon.svg</file>
+В итоге блок должен выглядеть примерно так (контент до/после можешь оставить как есть):
+<RCC>
+  <qresource prefix="/Custom">
+    <!-- уже существующие ресурсы custom-плагина -->
+    <!-- ... -->
+    <!-- OSD plugin -->
+    <file alias="OSDSettings.qml">../qml/OSDSettings.qml</file>
+    <file alias="OSDOverlay.qml">../qml/OSDOverlay.qml</file>
+    <file alias="osd/osd_icon.svg">../images/osd/osd_icon.svg</file>
+  </qresource>
+</RCC>
+Важно:
+prefix="/Custom" — чтобы путь qrc:/Custom/... работал.
+alias="OSDSettings.qml" / alias="OSDOverlay.qml" → ровно те имена, что ты используешь в CustomPlugin и CustomOptions:
+qrc:/Custom/OSDSettings.qml
+qrc:/Custom/OSDOverlay.qml
+Сейчас достаточно просто добавить эти три file.
+Шаг 7. CMake: подключаем OSDController и ресурсы
+Дальше — CMake. В твоей копии custom_example это может быть:
+custom/CMakeLists.txt, или
+custom/custom.cmake, который подключается из корневого CMakeLists.txt.
+Схема везде одна: где-то есть список источников и, возможно, отдельный блок для ресурсов.
+7.1. Добавляем OSDController в список исходников
+Открой CMake-файл custom-плагина и найди место, где перечисляются CustomPlugin.cc, CustomOptions.cc и т.п.
+Это может выглядеть, например, так:
+set(CUSTOM_SRC
+    src/CustomPlugin.cc
+    src/CustomOptions.cc
+    # ...
+)
+set(CUSTOM_HDR
+    src/CustomPlugin.h
+    src/CustomOptions.h
+    # ...
+)
+Добавь туда наши файлы:
+set(CUSTOM_SRC
+    src/CustomPlugin.cc
+    src/CustomOptions.cc
+    src/osd-overlay/OSDController.cc
+)
+set(CUSTOM_HDR
+    src/CustomPlugin.h
+    src/CustomOptions.h
+    src/osd-overlay/OSDController.h
+)
+Если у тебя используется не set(CUSTOM_SRC/…, а сразу target_sources(...), принцип тот же — просто добавь пути к OSDController.cc и .h рядом с другими файлами custom-плагина.
+7.2. Подключаем ресурсный файл
+В Qt 6 обычно ресурсы добавляют через qt_add_resources или что-то похожее. В custom-example, скорее всего, уже есть блок вида:
+qt_add_resources(custom_resources
+    PREFIX "/"
+    FILES
+        resources/custom.qrc
+)
+Если такой блок уже есть и в нём наш custom.qrc уже указан — ничего менять не нужно, мы уже вписали OSD-файлы в сам .qrc.
+Если ресурсы подключаются иначе (например, target_sources с resources/custom.qrc или отдельный qt_add_resources для другого имени .qrc) — главное:
+удостовериться, что тот .qrc, который ты редактировал в шаге 6, действительно подключён в сборку (FILES в qt_add_resources / target_sources).
+Что сделать тебе сейчас
+В custom.qrc (или как он у тебя называется) под <qresource prefix="/Custom"> добавить:
+OSDSettings.qml
+OSDOverlay.qml
+osd_icon.svg
+В CMake-файле custom-плагина:
+добавить src/osd-overlay/OSDController.cc и .h в список исходников custom-плагина;
+проверить, что твой .qrc файл уже подключён (или подключить, если вдруг не был).
+Когда всё это сделаешь — напиши «готово».
+Следующим шагом:
+коротко проговорим, как проверить, что всё подцепилось (быстрая пробная сборка + проверка меню Application Settings и Fly View),
+и при необходимости уточним место, куда воткнуть реальную MAVLink-команду в setServo().

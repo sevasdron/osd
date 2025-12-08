@@ -1,0 +1,74 @@
+Отлично, тогда переходим ко второму файлу — CustomPlugin.
+Сейчас делаем только одну задачу: добавить страницу OSD в Application Settings через уже существующую инфраструктуру CustomPlugin.
+Файл 2: CustomPlugin — добавляем страницу OSD в Application Settings
+1. Что мы хотим от CustomPlugin
+В рамках OSD-плагина CustomPlugin должен:
+Уже возвращать твой CustomOptions в options(), чтобы QGC пользовался твоими настройками (в т.ч. overlay Fly View через CustomOptions).
+Добавить новый пункт в Application Settings:
+Заголовок: OSD
+QML-страница: qrc:/Custom/OSDSettings.qml
+Иконка (по желанию): qrc:/Custom/osd/osd_icon.svg
+В custom-example это делается приватным методом вроде:
+void _addSettingsEntry(const QString& title,
+                       const char*    qmlFile,
+                       const char*    iconFile = nullptr);
+который наполняет _customSettingsList.
+Ты будешь просто добавлять ещё один вызов _addSettingsEntry(...) для OSD.
+2. Проверяем CustomPlugin.h
+Открой custom/src/CustomPlugin.h и убедись, что там есть примерно такое (по мотивам свежего custom-example):
+class CustomPlugin : public QGCCorePlugin {
+    Q_OBJECT
+public:
+    explicit CustomPlugin(QObject *parent = nullptr);
+    static QGCCorePlugin *instance();
+    // Overrides from QGCCorePlugin
+    void cleanup() final;
+    QGCOptions *options() final { return _options; }
+    // ... другие override'ы ...
+private:
+    void _addSettingsEntry(const QString& title,
+                           const char*    qmlFile,
+                           const char*    iconFile = nullptr);
+    CustomOptions*          _options         = nullptr;
+    QQmlApplicationEngine*  _qmlEngine       = nullptr;
+    QVariantList            _customSettingsList;   // список кастомных страниц настроек
+};
+Тут менять пока ничего не нужно — важно просто знать, что:
+_addSettingsEntry(...) существует,
+_customSettingsList есть,
+options() возвращает _options (где у тебя уже твой CustomOptions с overlay).
+Если имена немного отличаются (например _settingsList вместо _customSettingsList), ориентируйся на свои реальные имена, но логика та же.
+3. Редактируем CustomPlugin.cc: добавляем запись OSD
+Теперь открываем custom/src/CustomPlugin.cc.
+Найди конструктор CustomPlugin::CustomPlugin(QObject* parent) — он будет выглядеть примерно так (упрощённо):
+CustomPlugin::CustomPlugin(QObject* parent)
+    : QGCCorePlugin(parent)
+{
+    _options = new CustomOptions(this, this);
+    // Уже существующие страницы настроек (пример):
+    _addSettingsEntry(tr("Brand Image"),
+                      "qrc:/Custom/BrandImageSettings.qml",
+                      "qrc:/Custom/img/brand_icon.svg");
+    _addSettingsEntry(tr("Something else"),
+                      "qrc:/Custom/SomeOtherSettings.qml");
+}
+Под существующими _addSettingsEntry(...) добавь ещё одну строку для OSD:
+_addSettingsEntry(tr("OSD"),
+                  "qrc:/Custom/OSDSettings.qml",
+                  "qrc:/Custom/osd/osd_icon.svg");
+Если пока нет иконки — можно временно не указывать iconFile:
+_addSettingsEntry(tr("OSD"),
+                  "qrc:/Custom/OSDSettings.qml");
+Главное — чтобы qmlFile указывал на будущий файл OSDSettings.qml в ресурсе /Custom.
+Больше в этом файле сейчас ничего не трогаем:
+реализацию _addSettingsEntry(...) оставляем как есть (она уже правильно работает с _customSettingsList);
+остальной код (palette override, settings visibility и т.п.) не трогаем.
+4. Что будет результатом этого шага
+После того как:
+ты добавил вызов _addSettingsEntry(tr("OSD"), ...) в конструктор CustomPlugin,
+позже мы создадим OSDSettings.qml и пропишем его в custom.qrc,
+в Application Settings появится новая вкладка/плитка OSD, открывающая наш QML.
+Сделай, пожалуйста, сейчас только это:
+Вставь вызов _addSettingsEntry для OSD в конструктор CustomPlugin.
+Сохрани файл.
+Когда будешь готов — напиши что-то вроде «готово», и перейдём к следующему файлу: OSDController (C++-логика управления 5 сервами).

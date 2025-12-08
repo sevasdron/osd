@@ -1,0 +1,65 @@
+Для первого шага возьмём CustomOptions, потому что через него мы подключаем OSD-оверлей в Fly View.
+Дальше будем двигаться к CustomPlugin и уже потом к OSDController и QML.
+Файл 1: CustomOptions — подключаем OSDOverlay к Fly View
+Шаг 1. Проверяем, есть ли уже CustomOptions
+Открой в custom/src/ файлы из примера:
+CustomOptions.h
+CustomOptions.cc
+Если они уже есть — лучше переиспользовать существующий класс и только дописать переопределение метода для Fly View overlay.
+Если нет — создаём новый класс.
+Дальше приведу вариант «с нуля». Если у тебя уже есть CustomOptions, просто адаптируй.
+Шаг 2. Заголовок custom/src/CustomOptions.h
+Создай/открой CustomOptions.h и сделай так:
+#pragma once
+#include "QGCOptions.h"
+class CustomOptions : public QGCOptions {
+    Q_OBJECT
+    // Если используешь QML-модульный подход можно добавить:
+    // QML_ELEMENT
+public:
+    explicit CustomOptions(QObject* parent = nullptr);
+    // ВАЖНО: здесь нужно использовать ТОЧНО то имя виртуального метода,
+    // которое объявлено в QGCOptions.h для overlay в Fly View.
+    // В актуальных ветках это обычно что-то вроде:
+    //   virtual QUrl flyViewOverlayUrl() const;
+    //
+    // Открой QGCOptions.h в исходниках QGC и смотри:
+    // - как называется метод (flyViewOverlay / flyViewOverlayUrl / др.)
+    // - какой у него тип и const/override.
+    //
+    // Здесь я пишу самый частый вариант, ты подгони под свой QGC:
+    QUrl flyViewOverlayUrl() const override;
+};
+Точка, где важно не угадать, а посмотреть в QGCOptions.h:
+найди там объявление virtual QUrl ...() const; именно для Fly View overlay и используй то же имя и сигнатуру, добавив override.
+Шаг 3. Реализация custom/src/CustomOptions.cc
+Создай/открой CustomOptions.cc:
+#include "CustomOptions.h"
+CustomOptions::CustomOptions(QObject* parent)
+    : QGCOptions(parent)
+{
+}
+QUrl CustomOptions::flyViewOverlayUrl() const
+{
+    // Здесь мы говорим QGC, что overlay для Fly View
+    // нужно брать из нашего ресурса OSDOverlay.qml
+    return QUrl(QStringLiteral("qrc:/Custom/OSDOverlay.qml"));
+}
+Обрати внимание:
+Путь qrc:/Custom/OSDOverlay.qml должен совпадать с:
+prefix="/Custom" в custom.qrc
+alias="OSDOverlay.qml" для файла.
+Сам файл OSDOverlay.qml мы сделаем позже, когда дойдём до QML.
+Шаг 4. Что мы пока не трогаем
+В этом шаге мы НЕ лезем в:
+CustomPlugin (подключение CustomOptions к core plugin) — это будет отдельным файлом.
+CMake — пока предполагаем, что CustomOptions.* уже включены (если нет — добавим, когда пойдём к CMake).
+Что сделать тебе сейчас
+Открыть QGCOptions.h в исходниках QGC и найти:
+точное объявление метода для overlay в Fly View (название и сигнатура).
+Создать/отредактировать:
+custom/src/CustomOptions.h по шаблону выше, но с точным именем метода из QGCOptions.
+custom/src/CustomOptions.cc с реализацией, возвращающей qrc:/Custom/OSDOverlay.qml.
+Когда сделаешь — напиши:
+как именно у тебя называется метод в QGCOptions (чтобы дальше в примерах я уже использовал твёрдое имя),
+и мы перейдём ко второму файлу — CustomPlugin и добавлению вкладки OSD в Application Settings.
