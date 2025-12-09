@@ -83,7 +83,8 @@ public:
     Q_INVOKABLE void updateServoChannel(int index, int channel);
     Q_INVOKABLE void updateServoPwmMin(int index, int pwm);
     Q_INVOKABLE void updateServoPwmMax(int index, int pwm);
-    Q_INVOKABLE void updateServoPwmMax(int index, int pwm);
+
+
     Q_INVOKABLE void updateServoShowOnMain(int index, bool show);
     Q_INVOKABLE void updateServoIconReady(int index, const QString& iconPath);
     Q_INVOKABLE void updateServoIconUsed(int index, const QString& iconPath);

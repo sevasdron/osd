@@ -1,5 +1,7 @@
 #include "OSDController.h"
 #include "OSDSettingsManager.h"
+#include "../CustomPlugin.h"
+#include "OSDSettings.h"
 #include "QGCApplication.h"
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
@@ -39,6 +41,13 @@ OSDController::OSDController(QObject* parent)
     _hookActiveVehicleSignals();
     _hookSettingsManagerSignals();
     _updateVisibleServos();
+
+    // Hook up safetyLockEnabled from Fact
+    auto* customPlugin = qobject_cast<CustomPlugin*>(CustomPlugin::instance());
+    if (customPlugin && customPlugin->osdSettings()) {
+        Fact* safetyLockFact = customPlugin->osdSettings()->safetyLockEnabled();
+        connect(safetyLockFact, &Fact::rawValueChanged, this, &OSDController::safetyLockEnabledChanged);
+    }
 }
 
 OSDController::~OSDController()
@@ -62,9 +71,16 @@ QVariantList OSDController::visibleServos()
 
 bool OSDController::safetyLockEnabled() const
 {
-    return _settingsManager->property("safetyLockEnabled").toBool();
+    auto* customPlugin = qobject_cast<CustomPlugin*>(CustomPlugin::instance());
+    if (customPlugin && customPlugin->osdSettings()) {
+        return customPlugin->osdSettings()->safetyLockEnabled()->rawValue().toBool();
+    }
+    return false;
 }
 
+
+bool OSDController::canAddServo() const
+{
     return _settingsManager->servoCount() < 6;
 }
 
@@ -105,7 +121,10 @@ void OSDController::setSafetyLockActive(bool active)
 void OSDController::setSafetyLockEnabled(bool enabled)
 {
     if (safetyLockEnabled() != enabled) {
-        _settingsManager->setProperty("safetyLockEnabled", enabled);
+        auto* customPlugin = qobject_cast<CustomPlugin*>(CustomPlugin::instance());
+        if (customPlugin && customPlugin->osdSettings()) {
+            customPlugin->osdSettings()->safetyLockEnabled()->setRawValue(enabled);
+        }
         // OSDSettingsManager::onSafetyLockEnabledChanged will trigger, we just emit here if needed
         // but actually we rely on settings manager signal hook
     }
@@ -124,7 +143,7 @@ void OSDController::toggleServo(int index)
     }
     
     // Safety lock проверка
-    if (_settingsManager->getSafetyLockEnabled() && !_safetyLockActive) {
+    if (safetyLockEnabled() && !_safetyLockActive) {
         qCWarning(OSDControllerLog) << "Cannot toggle servo - safety lock is active";
         return;
     }

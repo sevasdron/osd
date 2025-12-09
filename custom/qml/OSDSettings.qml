@@ -11,6 +11,8 @@ import QtQuick.Layouts
 import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.FactControls
+import QGroundControl.Controls
+import QGroundControl.FactControls
 
 import Custom.OSD 1.0
 
@@ -20,7 +22,7 @@ Item {
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
     
     // OSD контроллер доступен как context property "osdController"
-    property var _settingsManager: osdController ? osdController._settingsManager : null
+
     
     Component.onCompleted: {
         // osdController автоматически доступен
