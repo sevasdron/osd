@@ -17,6 +17,8 @@
 #include "osd-overlay/OSDController.h"
 #include "osd-overlay/OSDSettings.h"
 
+#include <QtQml/QQmlContext>
+
 #include <QtCore/QApplicationStatic>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlFile>
@@ -295,6 +297,9 @@ QQmlApplicationEngine* CustomPlugin::createQmlApplicationEngine(QObject* parent)
 
     _selector = new CustomOverrideInterceptor();
     _qmlEngine->addUrlInterceptor(_selector);
+    
+    // Register OSDController singleton as "osdController" (lowercase)
+    _qmlEngine->rootContext()->setContextProperty("osdController", OSDController::instance());
 
     return _qmlEngine;
 }

@@ -19,13 +19,11 @@ Item {
     
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
     
-    // OSD контроллер (QML singleton instance)
-    property var osdController: null
-    property var _settingsManager: null
+    // OSD контроллер доступен как context property "osdController"
+    property var _settingsManager: osdController ? osdController._settingsManager : null
     
     Component.onCompleted: {
-        osdController = OSDController
-        _settingsManager = osdController._settingsManager
+        // osdController автоматически доступен
     }
     
     QGCFlickable {
@@ -40,204 +38,277 @@ Item {
             anchors.right: parent.right
             anchors.margins: ScreenTools.defaultFontPixelWidth
             spacing: ScreenTools.defaultFontPixelHeight
-    
-    //==================================================================================
-    // Safety Lock Settings
-    //=================================================================================
-    
-    SettingsGroupLayout {
-        Layout.fillWidth: true
-        heading: qsTr("Safety Lock")
-        
-        QGCLabel {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: qsTr("Safety lock prevents accidental servo activation on the main screen.")
-        }
-        
-        FactCheckBoxSlider {
-            Layout.fillWidth: true
-            text: qsTr("Enable Safety Lock")
-            fact: QGroundControl.corePlugin.osdSettings.safetyLockEnabled
-        }
-    }
-    
-    // ============================================================================
-    // Servo Configuration
-    
-    SettingsGroupLayout {
-        Layout.fillWidth: true
-        heading: qsTr("Servo Configuration")
-        headingDescription: qsTr("Configure up to 6 servo controls for the main screen.")
-        
-        QGCLabel {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: qsTr("Servos: 1 configured, 5 available")
-        }
-        
-        // Список сервов - простая версия
-        Repeater {
-            model: 1 // TODO: load from osdController
             
-            delegate: Rectangle {
+            // ============================================================================
+            // General Settings (Safety Lock)
+            
+            SettingsGroupLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * 3
-                color: qgcPal.windowShade
-                radius: ScreenTools.defaultFontPixelWidth * 0.5
+                heading: qsTr("General Settings")
                 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: ScreenTools.defaultFontPixelWidth
-                    spacing: ScreenTools.defaultFontPixelWidth
+                // Safety Lock Toggle
+                FactCheckBoxSlider {
+                    Layout.fillWidth: true
+                    text: qsTr("Safety Lock Enabled")
+                    fact: QGroundControl.corePlugin.osdSettings.safetyLockEnabled
+                    visible: true
+                }
+                
+                QGCLabel {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: qsTr("When enabled, adds a lock button to the Fly View. Servos cannot be controlled until unlocked.")
+                    font.pixelSize: ScreenTools.smallFontPixelSize
+                    color: qgcPal.textSecondary
+                }
+            }
+            
+            // ============================================================================
+            // Servo Configuration
+            
+            SettingsGroupLayout {
+                Layout.fillWidth: true
+                heading: qsTr("Servo Configuration")
+                headingDescription: qsTr("Configure up to 6 servo controls for the main screen.")
+                
+                Repeater {
+                    model: osdController ? osdController.visibleServos : []
                     
-                    QGCLabel {
-                        text: "Test Servo"
+                    delegate: ColumnLayout {
                         Layout.fillWidth: true
-                    }
-                    
-                    QGCLabel {
-                        text: "Ch 5"
-                        color: qgcPal.textHighlight
-                    }
-                    
-                    QGCButton {
-                        text: qsTr("Edit")
-                        onClicked: console.log("Edit servo")
+                        spacing: ScreenTools.defaultFontPixelHeight / 2
+                        
+                        // Разделитель
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 1
+                            color: qgcPal.text
+                            opacity: 0.2
+                            visible: index > 0
+                        }
+                        
+                        RowLayout {
+                            Layout.fillWidth: true
+                            
+                            QGCLabel {
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                text: qsTr("Servo #%1").arg(modelData.index + 1)
+                                font.bold: true
+                            }
+                            
+                            QGCButton {
+                                text: qsTr("Delete")
+                                onClicked: if (osdController) osdController.deleteServo(modelData.index)
+                            }
+                        }
+                        
+                        // Label
+                        RowLayout {
+                            Layout.fillWidth: true
+                            
+                            QGCLabel {
+                                text: qsTr("Label:")
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
+                            }
+                            
+                            QGCTextField {
+                                Layout.fillWidth: true
+                                text: modelData.label
+                                placeholderText: qsTr("Enter servo name...")
+                                onEditingFinished: if (osdController) osdController.updateServoLabel(modelData.index, text)
+                                onActiveFocusChanged: if (!activeFocus && osdController) osdController.updateServoLabel(modelData.index, text)
+                            }
+                        }
+                        
+                        // Channel
+                        RowLayout {
+                            Layout.fillWidth: true
+                             
+                            QGCLabel {
+                                text: qsTr("Channel:")
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
+                            }
+                            
+                            QGCComboBox {
+                                Layout.fillWidth: true
+                                model: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]
+                                currentIndex: modelData.channel - 1
+                                onActivated: (index) => {
+                                    if (osdController) osdController.updateServoChannel(modelData.index, index + 1)
+                                }
+                            }
+                        }
+                        
+                        // PWM Range
+                        RowLayout {
+                            Layout.fillWidth: true
+                            
+                            QGCLabel {
+                                text: qsTr("PWM (Ready):")
+                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
+                            }
+                            
+                            QGCTextField {
+                                Layout.fillWidth: true
+                                text: modelData.pwmMin
+                                placeholderText: "900-2000"
+                                inputMethodHints: Qt.ImhDigitsOnly
+                                validator: IntValidator { bottom: 900; top: 2000 }
+                                onEditingFinished: if (osdController) osdController.updateServoPwmMin(modelData.index, parseInt(text))
+                                onActiveFocusChanged: if (!activeFocus && acceptableInput && osdController) osdController.updateServoPwmMin(modelData.index, parseInt(text))
+                            }
+                            
+                            QGCLabel { text: qsTr(" (Used):") }
+                            
+                            QGCTextField {
+                                Layout.fillWidth: true
+                                text: modelData.pwmMax
+                                placeholderText: "900-2000"
+                                inputMethodHints: Qt.ImhDigitsOnly
+                                validator: IntValidator { bottom: 900; top: 2000 }
+                                onEditingFinished: if (osdController) osdController.updateServoPwmMax(modelData.index, parseInt(text))
+                                onActiveFocusChanged: if (!activeFocus && acceptableInput && osdController) osdController.updateServoPwmMax(modelData.index, parseInt(text))
+                            }
+                        }
+                        
+                        // Icon Selection
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: ScreenTools.defaultFontPixelWidth
+                            
+                            // Ready Icon
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                QGCLabel { text: qsTr("Icon (Ready/Off)") }
+                                QGCComboBox {
+                                    Layout.fillWidth: true
+                                    model: osdController ? osdController.availableIcons : []
+                                    // Находим индекс текущей иконки в модели
+                                    currentIndex: model.indexOf(modelData.iconReady)
+                                    onActivated: (index) => {
+                                        if (osdController) {
+                                            var iconPath = osdController.availableIcons[index]
+                                            osdController.updateServoIconReady(modelData.index, iconPath)
+                                        }
+                                    }
+                                }
+                                // Preview
+                                Image {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    Layout.preferredWidth: 32
+                                    Layout.preferredHeight: 32
+                                    source: modelData.iconReady
+                                    fillMode: Image.PreserveAspectFit
+                                }
+                            }
+                            
+                            // Used Icon
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                QGCLabel { text: qsTr("Icon (Used/On)") }
+                                QGCComboBox {
+                                    Layout.fillWidth: true
+                                    model: osdController ? osdController.availableIcons : []
+                                    currentIndex: model.indexOf(modelData.iconUsed)
+                                    onActivated: (index) => {
+                                        if (osdController) {
+                                            var iconPath = osdController.availableIcons[index]
+                                            osdController.updateServoIconUsed(modelData.index, iconPath)
+                                        }
+                                    }
+                                }
+                                // Preview
+                                Image {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    Layout.preferredWidth: 32
+                                    Layout.preferredHeight: 32
+                                    source: modelData.iconUsed
+                                    fillMode: Image.PreserveAspectFit
+                                }
+                            }
+                        }
+                        
+                        // Show on Main
+                        FactCheckBoxSlider {
+                            Layout.fillWidth: true
+                            text: qsTr("Show on Main View")
+                            checked: modelData.showOnMain
+                            onClicked: if (osdController) osdController.updateServoShowOnMain(modelData.index, checked)
+                        }
                     }
                 }
-            }
-        }
-        
-        QGCButton {
-            Layout.fillWidth: true
-            text: qsTr("Add Servo")
-            enabled: true // TODO: check count < 6
-            onClicked: console.log("Add servo")
-        }
-    }
-    
-    // ============================================================================
-    // Icon Library
-    // ============================================================================
-    
-    SettingsGroupLayout {
-        Layout.fillWidth: true
-        heading: qsTr("Icon Library")
-        headingDescription: qsTr("Upload custom icons for servo states. Maximum 20 icons.")
-        
-        QGCLabel {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: qsTr("Icons: 2 default, 18 slots available")
-        }
-        
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 4
-            rowSpacing: ScreenTools.defaultFontPixelWidth
-            columnSpacing: ScreenTools.defaultFontPixelWidth
-            
-            // Default icons preview
-            Repeater {
-                model: 2
                 
-                delegate: Rectangle {
-                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8
-                    Layout.preferredHeight: ScreenTools.defaultFontPixelWidth * 8
-                    color: qgcPal.window
-                    border.color: qgcPal.text
-                    border.width: 1
-                    radius: ScreenTools.defaultFontPixelWidth * 0.5
-                    
-                    Image {
-                        anchors.fill: parent
-                        anchors.margins: ScreenTools.defaultFontPixelWidth * 0.5
-                        source: index === 0 ? "qrc:/Custom/osd/i_ready.png" : "qrc:/Custom/osd/i_none.png"
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
-                    }
+                // Add Button
+                QGCButton {
+                    Layout.fillWidth: true
+                    text: qsTr("Add New Servo")
+                    enabled: osdController ? osdController.canAddServo : false
+                    onClicked: if (osdController) osdController.addServo()
                 }
             }
-        }
-        
-        QGCButton {
-            Layout.fillWidth: true
-            text: qsTr("Upload Icon")
-            enabled: true // TODO: check count < 20
-            onClicked: console.log("Upload icon")
-        }
-    }
-    
-    // ============================================================================
-    // Default Icons
-    // ============================================================================
-    
-    SettingsGroupLayout {
-        Layout.fillWidth: true
-        heading: qsTr("Default Icons")
-        
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: ScreenTools.defaultFontPixelWidth * 2
             
-            // Ready icon
-            ColumnLayout {
+            // ============================================================================
+            // Icon Library
+            
+            SettingsGroupLayout {
+                Layout.fillWidth: true
+                heading: qsTr("Icon Library")
+                headingDescription: qsTr("Upload custom icons for servo states. Max 20 icons.")
+                
                 QGCLabel {
-                    text: qsTr("Ready (PWM 1000):")
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Standard icons are always available. Upload your own PNG files (64x64 recommended).")
+                    font.pointSize: ScreenTools.smallFontPointSize
+                    color: qgcPal.textSecondary
                 }
                 
-                Rectangle {
-                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
-                    Layout.preferredHeight: ScreenTools.defaultFontPixelWidth * 10
-                    color: qgcPal.window
-                    border.color: qgcPal.text
-                    border.width: 1
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 5
+                    rowSpacing: ScreenTools.defaultFontPixelWidth
+                    columnSpacing: ScreenTools.defaultFontPixelWidth
                     
-                    Image {
-                        anchors.fill: parent
-                        anchors.margins: ScreenTools.defaultFontPixelWidth * 0.5
-                        source: "qrc:/Custom/osd/i_ready.png"
-                        fillMode: Image.PreserveAspectFit
+                    // Стандартные иконки
+                    Repeater {
+                        model: ["qrc:/Custom/osd/i_ready.png", "qrc:/Custom/osd/i_none.png", "qrc:/Custom/osd/lock_open.png", "qrc:/Custom/osd/lock_closed.png"]
+                        delegate: Rectangle {
+                            Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 6
+                            Layout.preferredHeight: ScreenTools.defaultFontPixelWidth * 6
+                            color: qgcPal.window
+                            border.color: qgcPal.text
+                            border.width: 1
+                            radius: 4
+                            
+                            Image {
+                                anchors.fill: parent
+                                anchors.margins: 4
+                                source: modelData
+                                fillMode: Image.PreserveAspectFit
+                            }
+                        }
                     }
                 }
                 
                 QGCButton {
-                    Layout.fillWidth: true
-                    text: qsTr("Select...")
-                    onClicked: console.log("Select ready icon")
-                }
-            }
-            
-            // Used icon
-            ColumnLayout {
-                QGCLabel {
-                    text: qsTr("Used (PWM 2000):")
+                    text: qsTr("Select Icon File...")
+                    onClicked: fileDialog.open()
                 }
                 
-                Rectangle {
-                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
-                    Layout.preferredHeight: ScreenTools.defaultFontPixelWidth * 10
-                    color: qgcPal.window
-                    border.color: qgcPal.text
-                    border.width: 1
-                    
-                    Image {
-                        anchors.fill: parent
-                        anchors.margins: ScreenTools.defaultFontPixelWidth * 0.5
-                        source: "qrc:/Custom/osd/i_none.png"
-                        fillMode: Image.PreserveAspectFit
+                // Диалог выбора файла для добавления (пока заглушка, так как QGCFileDialog сложен для QML без C++ helper)
+                /* 
+                FileDialog {
+                    id: fileDialog
+                    title: "Select Icon"
+                    nameFilters: ["Images (*.png *.jpg)"]
+                    onAccepted: {
+                        console.log("Selected file: " + fileDialog.fileUrl)
+                        // TODO: передать в osdController.uploadIcon(fileDialog.fileUrl)
                     }
-                }
-                
-                QGCButton {
-                    Layout.fillWidth: true
-                    text: qsTr("Select...")
-                    onClicked: console.log("Select used icon")
-                }
+                } 
+                */
             }
         }
     }
-    } // ColumnLayout
-    } // QGCFlickable
-} // Item
+}

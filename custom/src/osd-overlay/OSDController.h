@@ -3,11 +3,13 @@
 #include <QtCore/QObject>
 #include <QtCore/QVariantList>
 #include <QtCore/QLoggingCategory>
+#include <QtQml/QQmlEngine>
 
 Q_DECLARE_LOGGING_CATEGORY(OSDControllerLog)
 
 class Vehicle;
 class OSDSettingsManager;
+class QJSEngine;
 
 /// Контроллер OSD плагина для QML
 ///
@@ -18,6 +20,7 @@ class OSDSettingsManager;
 class OSDController : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     
     // Подключен ли vehicle
     Q_PROPERTY(bool connected READ connected NOTIFY connectedChanged)
@@ -38,12 +41,19 @@ class OSDController : public QObject
     // Safety lock включён в настройках
     Q_PROPERTY(bool safetyLockEnabled READ safetyLockEnabled NOTIFY safetyLockEnabledChanged)
 
+    // Можно ли добавить ещё сервопривод (лимит 6)
+    // Можно ли добавить ещё сервопривод (лимит 6)
+    Q_PROPERTY(bool canAddServo READ canAddServo NOTIFY canAddServoChanged)
+
+    // Список доступных имен иконок для выбора в UI
+    Q_PROPERTY(QStringList availableIcons READ availableIcons NOTIFY availableIconsChanged)
+
 public:
+    // QML Singleton factory
+    static OSDController* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
+    
     explicit OSDController(QObject* parent = nullptr);
     ~OSDController() override;
-    
-    // QML singleton create function
-    static OSDController* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
     
     // Singleton instance
     static OSDController* instance();
@@ -53,27 +63,42 @@ public:
     QVariantList visibleServos();
     bool safetyLockActive() const { return _safetyLockActive; }
     bool safetyLockEnabled() const;
+    bool canAddServo() const;
     
     // Setters
     void setSafetyLockActive(bool active);
+    void setSafetyLockEnabled(bool enabled);
 
-    // QML Invokable методы
-    
-    /// Toggle серво (переключает между PWM 1000 и 2000)
-    /// @param index Индекс серво в списке (0-5)
+    // Q_INVOKABLE methods
     Q_INVOKABLE void toggleServo(int index);
-    
-    /// Получить текущее состояние серво
-    /// @param index Индекс серво (0-5)
-    /// @return true если "used" (PWM 2000), false если "ready" (PWM 1000)
     Q_INVOKABLE bool getServoState(int index);
-    Q_INVOKABLE void setSafetyLockEnabled(bool enabled);
+    Q_INVOKABLE void toggleSafetyLock();  // Переключает safety lock
+    
+    // Методы управления списком сервоприводов
+    Q_INVOKABLE void addServo();
+    Q_INVOKABLE void deleteServo(int index);
+
+    // Методы обновления параметров (вызываются из QML)
+    Q_INVOKABLE void updateServoLabel(int index, const QString& label);
+    Q_INVOKABLE void updateServoChannel(int index, int channel);
+    Q_INVOKABLE void updateServoPwmMin(int index, int pwm);
+    Q_INVOKABLE void updateServoPwmMax(int index, int pwm);
+    Q_INVOKABLE void updateServoPwmMax(int index, int pwm);
+    Q_INVOKABLE void updateServoShowOnMain(int index, bool show);
+    Q_INVOKABLE void updateServoIconReady(int index, const QString& iconPath);
+    Q_INVOKABLE void updateServoIconUsed(int index, const QString& iconPath);
+    
+    // Получить список доступных икон
+    QStringList availableIcons() const;
+
 
 signals:
     void connectedChanged();
     void visibleServosChanged();
     void safetyLockActiveChanged();
     void safetyLockEnabledChanged();
+    void canAddServoChanged();
+    void availableIconsChanged();
 
 private:
     void _hookActiveVehicleSignals();

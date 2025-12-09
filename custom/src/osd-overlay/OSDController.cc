@@ -62,7 +62,30 @@ QVariantList OSDController::visibleServos()
 
 bool OSDController::safetyLockEnabled() const
 {
-    return _settingsManager->getSafetyLockEnabled();
+    return _settingsManager->property("safetyLockEnabled").toBool();
+}
+
+    return _settingsManager->servoCount() < 6;
+}
+
+QStringList OSDController::availableIcons() const
+{
+    // Пока возвращаем хардкодные пути, так как OSDSettingsManager::_icons пока не заполняется динамически
+    // В будущем будет:
+    /*
+    QStringList icons;
+    for (const auto& icon : _settingsManager->getIcons()) {
+        icons.append(icon.path);
+    }
+    return icons;
+    */
+    
+    return {
+        "qrc:/Custom/osd/i_ready.png",
+        "qrc:/Custom/osd/i_none.png",
+        "qrc:/Custom/osd/lock_open.png", 
+        "qrc:/Custom/osd/lock_closed.png"
+    };
 }
 
 // ============================================================================
@@ -75,6 +98,16 @@ void OSDController::setSafetyLockActive(bool active)
         _safetyLockActive = active;
         qCDebug(OSDControllerLog) << "Safety lock" << (active ? "UNLOCKED" : "LOCKED");
         emit safetyLockActiveChanged();
+        _updateVisibleServos();
+    }
+}
+
+void OSDController::setSafetyLockEnabled(bool enabled)
+{
+    if (safetyLockEnabled() != enabled) {
+        _settingsManager->setProperty("safetyLockEnabled", enabled);
+        // OSDSettingsManager::onSafetyLockEnabledChanged will trigger, we just emit here if needed
+        // but actually we rely on settings manager signal hook
     }
 }
 
@@ -131,12 +164,100 @@ bool OSDController::getServoState(int index)
     return config.currentState;
 }
 
-void OSDController::setSafetyLockEnabled(bool enabled)
+void OSDController::toggleSafetyLock()
 {
-    qCDebug(OSDControllerLog) << "Setting safety lock enabled to:" << enabled;
-    _settingsManager->setSafetyLockEnabled(enabled);
-    // Signal будет автоматически отправлен из settingsManager
+    _safetyLockActive = !_safetyLockActive;
+    emit safetyLockActiveChanged();
+    qCDebug(OSDControllerLog) << "Safety lock toggled to:" << (_safetyLockActive ? "ACTIVE/READY" : "SAFE/LOCKED");
 }
+
+void OSDController::addServo()
+{
+    if (canAddServo()) {
+        ServoConfig config;
+        config.index = _settingsManager->servoCount(); // Next index
+        config.label = QString("Servo %1").arg(config.index + 1);
+        config.channel = 5 + config.index; // Default channels 5, 6, etc.
+        config.showOnMain = true;
+        
+        _settingsManager->setServoConfig(config.index, config);
+        
+        _updateVisibleServos();
+        emit canAddServoChanged();
+        qCDebug(OSDControllerLog) << "Added servo" << config.index;
+    }
+}
+
+void OSDController::deleteServo(int index)
+{
+    _settingsManager->deleteServo(index);
+    _updateVisibleServos();
+    emit canAddServoChanged();
+    qCDebug(OSDControllerLog) << "Deleted servo" << index;
+}
+
+void OSDController::updateServoLabel(int index, const QString& label)
+{
+    ServoConfig config = _settingsManager->getServoConfig(index);
+    config.label = label;
+    _settingsManager->setServoConfig(index, config);
+    _updateVisibleServos();
+    qCDebug(OSDControllerLog) << "Servo" << index << "label updated to:" << label;
+}
+
+void OSDController::updateServoChannel(int index, int channel)
+{
+    ServoConfig config = _settingsManager->getServoConfig(index);
+    config.channel = channel;
+    _settingsManager->setServoConfig(index, config);
+    _updateVisibleServos();
+    qCDebug(OSDControllerLog) << "Servo" << index << "channel updated to:" << channel;
+}
+
+void OSDController::updateServoPwmMin(int index, int pwm)
+{
+    ServoConfig config = _settingsManager->getServoConfig(index);
+    config.pwmMin = pwm;
+    _settingsManager->setServoConfig(index, config);
+    qCDebug(OSDControllerLog) << "Servo" << index << "PWM Min updated to:" << pwm;
+}
+
+void OSDController::updateServoPwmMax(int index, int pwm)
+{
+    ServoConfig config = _settingsManager->getServoConfig(index);
+    config.pwmMax = pwm;
+    _settingsManager->setServoConfig(index, config);
+    qCDebug(OSDControllerLog) << "Servo" << index << "PWM Max updated to:" << pwm;
+}
+
+void OSDController::updateServoShowOnMain(int index, bool show)
+{
+    ServoConfig config = _settingsManager->getServoConfig(index);
+    config.showOnMain = show;
+    _settingsManager->setServoConfig(index, config);
+    _updateVisibleServos();
+    qCDebug(OSDControllerLog) << "Servo" << index << "showOnMain updated to:" << show;
+}
+
+void OSDController::updateServoIconReady(int index, const QString& iconPath)
+{
+    ServoConfig config = _settingsManager->getServoConfig(index);
+    config.iconReady = iconPath;
+    _settingsManager->setServoConfig(index, config);
+    _updateVisibleServos();
+    qCDebug(OSDControllerLog) << "Servo" << index << "iconReady updated to:" << iconPath;
+}
+
+void OSDController::updateServoIconUsed(int index, const QString& iconPath)
+{
+    ServoConfig config = _settingsManager->getServoConfig(index);
+    config.iconUsed = iconPath;
+    _settingsManager->setServoConfig(index, config);
+    _updateVisibleServos();
+    qCDebug(OSDControllerLog) << "Servo" << index << "iconUsed updated to:" << iconPath;
+}
+
+
 
 // ============================================================================
 // Приватные методы
@@ -229,6 +350,9 @@ void OSDController::_updateVisibleServos()
         servoData["iconReady"] = config.iconReady;
         servoData["iconUsed"] = config.iconUsed;
         servoData["currentState"] = config.currentState;
+        servoData["pwmMin"] = config.pwmMin;
+        servoData["pwmMax"] = config.pwmMax;
+        servoData["showOnMain"] = config.showOnMain;
         
         _cachedVisibleServos.append(servoData);
     }

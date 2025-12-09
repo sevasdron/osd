@@ -11,13 +11,15 @@ Q_DECLARE_LOGGING_CATEGORY(OSDSettingsManagerLog)
 
 /// Конфигурация одного сервопривода
 struct ServoConfig {
-    int index = -1;                  // Индекс в списке (0-5)
-    int channel = 1;                 // Канал MAVLink (1-16)
-    QString label = "";              // Название
-    QString iconReady = "";          // Путь к иконке "ready" (PWM 1000)
-    QString iconUsed = "";           // Путь к иконке "used" (PWM 2000)
-    bool showOnMain = false;         // Показывать на главном экране
-    bool currentState = false;       // false = ready (1000), true = used (2000)
+    int index = -1;             // Индекс серво (0-5)
+    int channel = 5;            // MAVLink канал (1-16)
+    QString label = "";         // Название серво
+    QString iconReady = "";     // Путь к иконке "ready"
+    QString iconUsed = "";      // Путь к иконке "used"
+    bool showOnMain = false;    // Отображать на главном экране
+    bool currentState = false;  // Текущее состояние: false = ready, true = used
+    int pwmMin = 1000;          // PWM значение для состояния READY
+    int pwmMax = 2000;          // PWM значение для состояния USED
 };
 
 /// Информация об иконке
@@ -34,6 +36,8 @@ struct IconInfo {
 class OSDSettingsManager : public QObject
 {
     Q_OBJECT
+    
+    Q_PROPERTY(bool safetyLockEnabled READ getSafetyLockEnabled WRITE setSafetyLockEnabled NOTIFY safetyLockEnabledChanged)
 
 public:
     explicit OSDSettingsManager(QObject *parent = nullptr);

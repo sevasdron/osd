@@ -26,11 +26,7 @@ Item {
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
     
     // OSD контроллер (QML singleton instance)
-    property var osdController: null
-    
-    Component.onCompleted: {
-        osdController = OSDController
-    }
+
     
     // Компонент ServoButton
     Component {
@@ -127,7 +123,7 @@ Item {
             color: qgcPal.window
             border.color: osdController.safetyLockActive ? "green" : "red"
             border.width: 2
-            visible: QGroundControl.corePlugin.osdSettings.safetyLockEnabled.rawValue
+            visible: osdController ? osdController.safetyLockEnabled : false
             
             // Debug
             Connections {
@@ -152,7 +148,7 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 hoverEnabled: true
-                onClicked: osdController.safetyLockActive = !osdController.safetyLockActive
+                onClicked: osdController.toggleSafetyLock()
                 
                 // Визуальная индикация
                 onEntered: parent.border.width = 3
@@ -183,17 +179,19 @@ Item {
         
         // ========================================================================
         // Кнопки сервоприводов (используем компонент ServoButton)
-        // Показываются только если safety lock выключен ИЛИ разблокирован
+        // Если Safety Lock ВЫКЛЮЧЕН (в настройках) -> показываем всегда
+        // Если Safety Lock ВКЛЮЧЕН (в настройках) -> показываем только если РАЗБЛОКИРОВАНО (active)
         // ========================================================================
         
         Repeater {
             id: servoRepeater
-            model: osdController.visibleServos
-            visible: !osdController.safetyLockEnabled || osdController.safetyLockActive
+            model: osdController ? osdController.visibleServos : []
             
-            delegate: Loader {
+            delegate: Loader { // Используем Loader чтобы не создавать лишние объекты если скрыто
+                active: !osdController.safetyLockEnabled || osdController.safetyLockActive
                 sourceComponent: servoButtonComponent
                 
+                // Передаем свойства в загруженный компонент
                 onLoaded: {
                     item.servoIndex = modelData.index
                     item.label = modelData.label
@@ -202,6 +200,10 @@ Item {
                         osdController.toggleServo(modelData.index)
                     })
                 }
+                
+                // Обновляем свойства при изменении модели
+                Binding { target: item; property: "label"; value: modelData.label; when: item }
+                Binding { target: item; property: "iconSource"; value: modelData.currentState ? modelData.iconUsed : modelData.iconReady; when: item }
             }
         }
     }
