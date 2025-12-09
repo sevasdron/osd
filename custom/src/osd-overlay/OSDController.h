@@ -41,6 +41,12 @@ class OSDController : public QObject
 public:
     explicit OSDController(QObject* parent = nullptr);
     ~OSDController() override;
+    
+    // QML singleton create function
+    static OSDController* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
+    
+    // Singleton instance
+    static OSDController* instance();
 
     // Getters для Q_PROPERTY
     bool connected() const;
@@ -61,6 +67,7 @@ public:
     /// @param index Индекс серво (0-5)
     /// @return true если "used" (PWM 2000), false если "ready" (PWM 1000)
     Q_INVOKABLE bool getServoState(int index);
+    Q_INVOKABLE void setSafetyLockEnabled(bool enabled);
 
 signals:
     void connectedChanged();

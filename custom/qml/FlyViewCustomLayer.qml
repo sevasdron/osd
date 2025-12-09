@@ -25,8 +25,12 @@ Item {
     // Палитра
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
     
-    // OSD контроллер
-    OSDController { id: osdController }
+    // OSD контроллер (QML singleton instance)
+    property var osdController: null
+    
+    Component.onCompleted: {
+        osdController = OSDController
+    }
     
     // Компонент ServoButton
     Component {
@@ -123,7 +127,15 @@ Item {
             color: qgcPal.window
             border.color: osdController.safetyLockActive ? "green" : "red"
             border.width: 2
-            visible: osdController.safetyLockEnabled
+            visible: QGroundControl.corePlugin.osdSettings.safetyLockEnabled.rawValue
+            
+            // Debug
+            Connections {
+                target: osdController
+                function onSafetyLockEnabledChanged() {
+                    console.log("Safety lock enabled changed to:", osdController.safetyLockEnabled)
+                }
+            }
             
             // Иконка замка
             Image {

@@ -15,6 +15,7 @@
 #include "AppSettings.h"
 #include "BrandImageSettings.h"
 #include "osd-overlay/OSDController.h"
+#include "osd-overlay/OSDSettings.h"
 
 #include <QtCore/QApplicationStatic>
 #include <QtQml/QQmlApplicationEngine>
@@ -69,6 +70,15 @@ void CustomPlugin::cleanup()
     }
 
     delete _selector;
+}
+
+OSDSettings* CustomPlugin::osdSettings() const
+{
+    if (!_osdSettings) {
+        // Lazy initialization - создаём только при первом обращении
+        _osdSettings = new OSDSettings(const_cast<CustomPlugin*>(this));
+    }
+    return _osdSettings;
 }
 
 void CustomPlugin::_advancedChanged(bool changed)

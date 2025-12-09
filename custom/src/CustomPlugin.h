@@ -38,6 +38,8 @@ public:
     bool showMultiVehicleList() const final { return false; }
 };
 
+class OSDSettings;
+
 /*===========================================================================*/
 
 class CustomOptions : public QGCOptions
@@ -63,6 +65,9 @@ private:
 class CustomPlugin : public QGCCorePlugin
 {
     Q_OBJECT
+    Q_MOC_INCLUDE("osd-overlay/OSDSettings.h")
+    
+    Q_PROPERTY(QObject* osdSettings READ osdSettings CONSTANT)
 
 public:
     explicit CustomPlugin(QObject *parent = nullptr);
@@ -73,6 +78,7 @@ public:
 
     void cleanup() final;
     QGCOptions *options() final { return _options; }
+    OSDSettings *osdSettings() const;
     QString brandImageIndoor() const final { return QStringLiteral("/Custom/res/dronecode-white.svg"); }
     QString brandImageOutdoor() const final { return QStringLiteral("/Custom/res/dronecode-black.svg"); }
     bool overrideSettingsGroupVisibility(const QString &name) final;
@@ -93,6 +99,7 @@ private:
     QQmlApplicationEngine *_qmlEngine = nullptr;
     class CustomOverrideInterceptor *_selector = nullptr;
     QVariantList _customSettingsList; // Not to be mixed up with QGCCorePlugin implementation
+    mutable OSDSettings *_osdSettings = nullptr;  // Lazy initialized
 };
 
 /*===========================================================================*/

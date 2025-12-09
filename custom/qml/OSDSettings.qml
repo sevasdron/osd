@@ -18,12 +18,20 @@ Item {
     anchors.fill: parent
     
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
-    OSDController { id: osdController }
+    
+    // OSD контроллер (QML singleton instance)
+    property var osdController: null
+    property var _settingsManager: null
+    
+    Component.onCompleted: {
+        osdController = OSDController
+        _settingsManager = osdController._settingsManager
+    }
     
     QGCFlickable {
         anchors.fill: parent
         contentHeight: settingsColumn.height
-        contentWidth: availableWidth
+        contentWidth: parent.width
         clip: true
         
         ColumnLayout {
@@ -33,9 +41,9 @@ Item {
             anchors.margins: ScreenTools.defaultFontPixelWidth
             spacing: ScreenTools.defaultFontPixelHeight
     
-    // ============================================================================
+    //==================================================================================
     // Safety Lock Settings
-    // ============================================================================
+    //=================================================================================
     
     SettingsGroupLayout {
         Layout.fillWidth: true
@@ -47,21 +55,15 @@ Item {
             text: qsTr("Safety lock prevents accidental servo activation on the main screen.")
         }
         
-        QGCCheckBox {
+        FactCheckBoxSlider {
             Layout.fillWidth: true
             text: qsTr("Enable Safety Lock")
-            checked: osdController.safetyLockEnabled
-            
-            onClicked: {
-                // TODO: save to settings
-                console.log("Safety lock enabled:", checked)
-            }
+            fact: QGroundControl.corePlugin.osdSettings.safetyLockEnabled
         }
     }
     
     // ============================================================================
     // Servo Configuration
-    // ============================================================================
     
     SettingsGroupLayout {
         Layout.fillWidth: true

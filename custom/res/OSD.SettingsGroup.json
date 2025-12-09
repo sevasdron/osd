@@ -1,0 +1,13 @@
+{
+    "version": 1,
+    "fileType": "FactMetaData",
+    "QGC.MetaData.Facts": [
+        {
+            "name": "safetyLockEnabled",
+            "shortDesc": "Enable Safety Lock",
+            "longDesc": "If this option is enabled, servo control buttons will be hidden behind a safety lock on the main Fly View screen.",
+            "type": "bool",
+            "default": true
+        }
+    ]
+}

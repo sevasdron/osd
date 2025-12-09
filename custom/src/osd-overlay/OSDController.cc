@@ -9,6 +9,27 @@
 
 Q_LOGGING_CATEGORY(OSDControllerLog, "OSD.Controller")
 
+// Singleton instance
+Q_GLOBAL_STATIC(OSDController, _osdControllerInstance)
+
+OSDController* OSDController::instance()
+{
+    return _osdControllerInstance;
+}
+
+// QML singleton create function
+OSDController* OSDController::create(QQmlEngine* qmlEngine, QJSEngine* jsEngine)
+{
+    Q_UNUSED(qmlEngine)
+    Q_UNUSED(jsEngine)
+    
+    // Return the singleton instance
+    // QML engine will take ownership, but we keep static instance alive
+    OSDController* inst = instance();
+    QQmlEngine::setObjectOwnership(inst, QQmlEngine::CppOwnership);
+    return inst;
+}
+
 OSDController::OSDController(QObject* parent)
     : QObject(parent)
     , _settingsManager(new OSDSettingsManager(this))
@@ -110,6 +131,13 @@ bool OSDController::getServoState(int index)
     return config.currentState;
 }
 
+void OSDController::setSafetyLockEnabled(bool enabled)
+{
+    qCDebug(OSDControllerLog) << "Setting safety lock enabled to:" << enabled;
+    _settingsManager->setSafetyLockEnabled(enabled);
+    // Signal будет автоматически отправлен из settingsManager
+}
+
 // ============================================================================
 // Приватные методы
 // ============================================================================
@@ -136,7 +164,7 @@ void OSDController::_hookSettingsManagerSignals()
     connect(_settingsManager, &OSDSettingsManager::servoConfigsChanged,
             this, &OSDController::_updateVisibleServos);
     
-    // При изменении safety lock настройки
+    // При изменении safety lock настройки - передаём signal в QML
     connect(_settingsManager, &OSDSettingsManager::safetyLockEnabledChanged,
             this, &OSDController::safetyLockEnabledChanged);
 }
