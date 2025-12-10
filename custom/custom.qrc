@@ -14,6 +14,7 @@
         <file alias="vertical_speed.svg">res/Images/vertical_speed.svg</file>
         <file alias="dronecode-black.svg">res/Images/dronecode-black.svg</file>
         <file alias="dronecode-white.svg">res/Images/dronecode-white.svg</file>
+        <file alias="chip_icon.svg">res/Images/chip_icon.svg</file>
     </qresource>
     <qresource prefix="/Custom/qmlimages">
         <file alias="PaperPlane.svg">res/Images/CustomVehicleIcon.svg</file>
@@ -25,6 +26,7 @@
         <file alias="QGroundControl/AppSettings/SettingsPagesModel.qml">qml/SettingsPagesModel.qml</file>
         <file alias="QGroundControl/FlyView/FlyViewToolStripActionList.qml">src/FlyViewToolStripActionList.qml</file>
         <file alias="QGroundControl/Controls/FlyViewToolBar.qml">qml/QGroundControl/Controls/FlyViewToolBar.qml</file>
+        <file alias="QGroundControl/MainWindow.qml">qml/MainWindow.qml</file>
     </qresource>
     <qresource prefix="/Custom">
         <file alias="OSDSettings.qml">qml/OSDSettings.qml</file>

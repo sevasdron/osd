@@ -61,7 +61,8 @@ Item {
                     wrapMode: Text.WordWrap
                     text: qsTr("When enabled, adds a lock button to the Fly View. Servos cannot be controlled until unlocked.")
                     font.pixelSize: ScreenTools.smallFontPixelSize
-                    color: qgcPal.textSecondary
+                    color: qgcPal.text
+                    opacity: 0.6
                 }
             }
             
@@ -80,14 +81,15 @@ Item {
                         Layout.fillWidth: true
                         spacing: ScreenTools.defaultFontPixelHeight / 2
                         
-                        // Разделитель
+                        // Разделитель (Disabled as SettingsGroupLayout handles it)
+                        /*
                         Rectangle {
                             Layout.fillWidth: true
                             height: 1
-                            color: qgcPal.text
-                            opacity: 0.2
+                            color: qgcPal.groupBorder
                             visible: index > 0
                         }
+                        */
                         
                         RowLayout {
                             Layout.fillWidth: true
@@ -116,6 +118,15 @@ Item {
                             
                             QGCTextField {
                                 Layout.fillWidth: true
+                                color: qgcPal.buttonText
+                                background: Rectangle {
+                                    border.width:   parent.validationError ? 2 : (qgcPal.globalTheme === QGCPalette.Light ? 1 : 0)
+                                    border.color:   parent.validationError ? qgcPal.colorRed : qgcPal.buttonBorder
+                                    radius:         ScreenTools.defaultBorderRadius
+                                    color:          qgcPal.button
+                                    implicitWidth:  ScreenTools.implicitTextFieldWidth
+                                    implicitHeight: ScreenTools.implicitTextFieldHeight
+                                }
                                 text: modelData.label
                                 placeholderText: qsTr("Enter servo name...")
                                 onEditingFinished: if (osdController) osdController.updateServoLabel(modelData.index, text)
@@ -153,6 +164,15 @@ Item {
                             
                             QGCTextField {
                                 Layout.fillWidth: true
+                                color: qgcPal.buttonText
+                                background: Rectangle {
+                                    border.width:   parent.validationError ? 2 : (qgcPal.globalTheme === QGCPalette.Light ? 1 : 0)
+                                    border.color:   parent.validationError ? qgcPal.colorRed : qgcPal.buttonBorder
+                                    radius:         ScreenTools.defaultBorderRadius
+                                    color:          qgcPal.button
+                                    implicitWidth:  ScreenTools.implicitTextFieldWidth
+                                    implicitHeight: ScreenTools.implicitTextFieldHeight
+                                }
                                 text: modelData.pwmMin
                                 placeholderText: "900-2000"
                                 inputMethodHints: Qt.ImhDigitsOnly
@@ -165,6 +185,15 @@ Item {
                             
                             QGCTextField {
                                 Layout.fillWidth: true
+                                color: qgcPal.buttonText
+                                background: Rectangle {
+                                    border.width:   parent.validationError ? 2 : (qgcPal.globalTheme === QGCPalette.Light ? 1 : 0)
+                                    border.color:   parent.validationError ? qgcPal.colorRed : qgcPal.buttonBorder
+                                    radius:         ScreenTools.defaultBorderRadius
+                                    color:          qgcPal.button
+                                    implicitWidth:  ScreenTools.implicitTextFieldWidth
+                                    implicitHeight: ScreenTools.implicitTextFieldHeight
+                                }
                                 text: modelData.pwmMax
                                 placeholderText: "900-2000"
                                 inputMethodHints: Qt.ImhDigitsOnly
@@ -263,7 +292,8 @@ Item {
                     wrapMode: Text.WordWrap
                     text: qsTr("Standard icons are always available. Upload your own PNG files (64x64 recommended).")
                     font.pointSize: ScreenTools.smallFontPointSize
-                    color: qgcPal.textSecondary
+                    color: qgcPal.text
+                    opacity: 0.6
                 }
                 
                 GridLayout {
@@ -278,8 +308,8 @@ Item {
                         delegate: Rectangle {
                             Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 6
                             Layout.preferredHeight: ScreenTools.defaultFontPixelWidth * 6
-                            color: qgcPal.window
-                            border.color: qgcPal.text
+                            color: qgcPal.windowShade
+                            border.color: qgcPal.groupBorder
                             border.width: 1
                             radius: 4
                             
