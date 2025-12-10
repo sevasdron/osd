@@ -60,7 +60,7 @@ Item {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: qsTr("When enabled, adds a lock button to the Fly View. Servos cannot be controlled until unlocked.")
-                    font.pixelSize: ScreenTools.smallFontPixelSize
+                    font.pointSize: ScreenTools.smallFontPointSize
                     color: qgcPal.text
                     opacity: 0.6
                 }
@@ -296,28 +296,39 @@ Item {
                     opacity: 0.6
                 }
                 
-                GridLayout {
+                Flow {
                     Layout.fillWidth: true
-                    columns: 5
-                    rowSpacing: ScreenTools.defaultFontPixelWidth
-                    columnSpacing: ScreenTools.defaultFontPixelWidth
+                    spacing: ScreenTools.defaultFontPixelWidth
                     
-                    // Стандартные иконки
                     Repeater {
-                        model: ["qrc:/Custom/osd/i_ready.png", "qrc:/Custom/osd/i_none.png", "qrc:/Custom/osd/lock_open.png", "qrc:/Custom/osd/lock_closed.png"]
+                        model: osdController ? osdController.customIcons : []
                         delegate: Rectangle {
-                            Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 6
-                            Layout.preferredHeight: ScreenTools.defaultFontPixelWidth * 6
+                            width: ScreenTools.defaultFontPixelWidth * 10
+                            height: ScreenTools.defaultFontPixelWidth * 10
                             color: qgcPal.windowShade
                             border.color: qgcPal.groupBorder
                             border.width: 1
                             radius: 4
                             
+                            // Картинка
                             Image {
                                 anchors.fill: parent
                                 anchors.margins: 4
                                 source: modelData
                                 fillMode: Image.PreserveAspectFit
+                            }
+                            
+                            // Кнопка удаления (только для пользовательских иконок)
+                            // Определяем стандартные по префиксу qrc:/Custom/osd/
+                            QGCButton {
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: 2
+                                width: ScreenTools.defaultFontPixelWidth * 3
+                                height: ScreenTools.defaultFontPixelWidth * 3
+                                text: "X"
+                                visible: !modelData.toString().startsWith("qrc:/Custom/osd/")
+                                onClicked: if (osdController) osdController.deleteCustomIcon(modelData)
                             }
                         }
                     }
@@ -325,21 +336,19 @@ Item {
                 
                 QGCButton {
                     text: qsTr("Select Icon File...")
-                    onClicked: fileDialog.open()
-                }
+                    onClicked: fileDialog.openForLoad()
                 
-                // Диалог выбора файла для добавления (пока заглушка, так как QGCFileDialog сложен для QML без C++ helper)
-                /* 
-                FileDialog {
-                    id: fileDialog
-                    title: "Select Icon"
-                    nameFilters: ["Images (*.png *.jpg)"]
-                    onAccepted: {
-                        console.log("Selected file: " + fileDialog.fileUrl)
-                        // TODO: передать в osdController.uploadIcon(fileDialog.fileUrl)
+                    QGCFileDialog {
+                        id: fileDialog
+                        title: qsTr("Select Icon")
+                        nameFilters: [qsTr("Image Files (*.png *.jpg *.svg)"), qsTr("All Files (*)")]
+                        onAcceptedForLoad: (file) => {
+                            if (osdController) {
+                                osdController.addCustomIcon(file)
+                            }
+                        }
                     }
-                } 
-                */
+                }
             }
         }
     }

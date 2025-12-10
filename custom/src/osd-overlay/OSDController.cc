@@ -86,22 +86,69 @@ bool OSDController::canAddServo() const
 
 QStringList OSDController::availableIcons() const
 {
-    // Пока возвращаем хардкодные пути, так как OSDSettingsManager::_icons пока не заполняется динамически
-    // В будущем будет:
-    /*
-    QStringList icons;
-    for (const auto& icon : _settingsManager->getIcons()) {
-        icons.append(icon.path);
-    }
-    return icons;
-    */
-    
-    return {
+    QStringList icons = {
         "qrc:/Custom/osd/i_ready.png",
         "qrc:/Custom/osd/i_none.png",
         "qrc:/Custom/osd/lock_open.png", 
         "qrc:/Custom/osd/lock_closed.png"
     };
+
+    icons.append(customIcons());
+
+    return icons;
+}
+
+QStringList OSDController::customIcons() const
+{
+    QStringList icons;
+    // Добавляем пользовательские иконки
+    if (_settingsManager) {
+        for (const auto& icon : _settingsManager->getIcons()) {
+            if (icon.path.startsWith("/")) {
+                 icons.append("file://" + icon.path);
+            } else {
+                 icons.append(icon.path);
+            }
+        }
+    }
+    return icons;
+}
+
+void OSDController::addCustomIcon(const QString& path)
+{
+    if (_settingsManager) {
+        // Удаляем префикс file:// если есть (для Linux/Windows путей из QML)
+        QString localPath = path;
+        if (localPath.startsWith("file://")) {
+            localPath = localPath.mid(7);
+        }
+#ifdef Q_OS_WIN
+        if (localPath.startsWith("/")) {
+             localPath = localPath.mid(1); // /C:/path -> C:/path
+        }
+#endif
+        _settingsManager->addIcon(localPath);
+    }
+}
+
+void OSDController::deleteCustomIcon(const QString& path)
+{
+    if (_settingsManager) {
+        // Извлекаем имя файла из пути или передаем путь целиком, 
+        // но OSDSettingsManager::deleteIcon принимает имя файла.
+        // Поэтому нужно найти иконку по полному пути или извлечь имя.
+        // Однако OSDSettingsManager::deleteIcon удаляет по имени.
+        // Это может быть проблемой если имена совпадают, но пока допустим так.
+        
+        // Сначала очистим путь от file://
+        QString localPath = path;
+        if (localPath.startsWith("file://")) {
+            localPath = localPath.mid(7);
+        }
+        
+        QFileInfo fi(localPath);
+        _settingsManager->deleteIcon(fi.fileName());
+    }
 }
 
 // ============================================================================
@@ -307,6 +354,10 @@ void OSDController::_hookSettingsManagerSignals()
     // При изменении safety lock настройки - передаём signal в QML
     connect(_settingsManager, &OSDSettingsManager::safetyLockEnabledChanged,
             this, &OSDController::safetyLockEnabledChanged);
+
+    // При изменении списка иконок
+    connect(_settingsManager, &OSDSettingsManager::iconsChanged,
+            this, &OSDController::availableIconsChanged);
 }
 
 Vehicle* OSDController::_activeVehicle() const

@@ -45,8 +45,11 @@ class OSDController : public QObject
     // Можно ли добавить ещё сервопривод (лимит 6)
     Q_PROPERTY(bool canAddServo READ canAddServo NOTIFY canAddServoChanged)
 
-    // Список доступных имен иконок для выбора в UI
+    // Список доступных имен иконок для выбора в UI (все)
     Q_PROPERTY(QStringList availableIcons READ availableIcons NOTIFY availableIconsChanged)
+
+    // Список только пользовательских иконок (для библиотеки)
+    Q_PROPERTY(QStringList customIcons READ customIcons NOTIFY availableIconsChanged)
 
 public:
     // QML Singleton factory
@@ -88,9 +91,16 @@ public:
     Q_INVOKABLE void updateServoShowOnMain(int index, bool show);
     Q_INVOKABLE void updateServoIconReady(int index, const QString& iconPath);
     Q_INVOKABLE void updateServoIconUsed(int index, const QString& iconPath);
+
+    /// Добавить пользовательскую иконку
+    Q_INVOKABLE void addCustomIcon(const QString& path);
+    
+    /// Удалить пользовательскую иконку
+    Q_INVOKABLE void deleteCustomIcon(const QString& path);
     
     // Получить список доступных икон
     QStringList availableIcons() const;
+    QStringList customIcons() const;
 
 
 signals:
