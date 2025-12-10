@@ -24,6 +24,7 @@
         <!-- Resource override для добавления вкладки OSD в Application Settings -->
         <file alias="QGroundControl/AppSettings/SettingsPagesModel.qml">qml/SettingsPagesModel.qml</file>
         <file alias="QGroundControl/FlyView/FlyViewToolStripActionList.qml">src/FlyViewToolStripActionList.qml</file>
+        <file alias="QGroundControl/Controls/FlyViewToolBar.qml">qml/QGroundControl/Controls/FlyViewToolBar.qml</file>
     </qresource>
     <qresource prefix="/Custom">
         <file alias="OSDSettings.qml">qml/OSDSettings.qml</file>
